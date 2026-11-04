@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,7 +30,12 @@ class AuthenticatedSessionController extends Controller
         $request->session()->regenerate();
         $request->user()->forceFill(['ultimo_acceso_at' => now()])->save();
 
-        return redirect()->intended(route('dashboard', absolute: false));
+        // El personal de plataforma empieza en su propio panel, sin empresa seleccionada.
+        $inicio = $request->user() instanceof User && $request->user()->tieneAlcanceGlobal()
+            ? route('plataforma.dashboard', absolute: false)
+            : route('dashboard', absolute: false);
+
+        return redirect()->intended($inicio);
     }
 
     /**

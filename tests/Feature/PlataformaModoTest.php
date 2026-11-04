@@ -1,0 +1,98 @@
+<?php
+
+use App\Models\ConfiguracionPlataforma;
+use App\Models\Empresa;
+use App\Models\Sede;
+use App\Models\User;
+use Database\Seeders\PermissionSeeder;
+use Database\Seeders\RolePermissionSeeder;
+use Database\Seeders\RoleSeeder;
+
+beforeEach(function (): void {
+    $this->soporteEntraAEmpresa = false;
+    $this->seed([RoleSeeder::class, PermissionSeeder::class, RolePermissionSeeder::class]);
+    $this->empresa = empresaPrueba([
+        'codigo' => 'agua-norte', 'razon_social' => 'Agua Norte S.A.C.', 'nombre_comercial' => 'Agua Norte',
+        'ruc' => '20123456789', 'direccion' => 'Planta Norte',
+    ]);
+    Sede::create(['codigo' => 'NORTE-01', 'nombre' => 'Planta Norte', 'activo' => true, 'es_principal' => true]);
+    $this->soporte = User::factory()->create(['usuario' => 'soporte.uno', 'dni' => '70880001', 'estado' => true]);
+    $this->soporte->assignRole(User::ROL_PLATAFORMA);
+    $this->soporte->forceFill(['empresa_id' => null])->saveQuietly();
+});
+
+it('inicia la sesión del soporte en el panel de plataforma', function (): void {
+    $this->soporte->forceFill(['password' => 'ClaveSegura123'])->save();
+
+    $this->post(route('login'), ['email' => $this->soporte->email, 'password' => 'ClaveSegura123'])
+        ->assertRedirect(route('plataforma.dashboard', absolute: false));
+});
+
+it('lleva al soporte a su propio panel mientras no elija una empresa', function (): void {
+    $this->actingAs($this->soporte)->get(route('dashboard'))
+        ->assertRedirect(route('plataforma.dashboard'));
+
+    $this->actingAs($this->soporte)->get(route('plataforma.dashboard'))
+        ->assertOk()
+        ->assertSee('Panel de plataforma')
+        ->assertSee('Empresas por ventas del mes')
+        ->assertSee('Sin empresa seleccionada')
+        ->assertDontSee('Punto de venta')
+        ->assertDontSee('Modo soporte');
+});
+
+it('separa los colores de la plataforma de los de la empresa en soporte', function (): void {
+    ConfiguracionPlataforma::actual()->update(['apariencia' => ['color_menu' => '#111827']]);
+    $this->empresa->update(['apariencia' => ['color_menu' => '#7c2d12']]);
+
+    $this->actingAs($this->soporte)->get(route('plataforma.dashboard'))
+        ->assertSee('--ac-menu: 17 24 39;', false);
+
+    $this->actingAs($this->soporte)->post(route('plataforma.empresas.entrar', $this->empresa));
+
+    $this->actingAs($this->soporte)->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Modo soporte')
+        ->assertSee('--ac-menu: 124 45 18;', false);
+    $this->actingAs($this->soporte)->get(route('plataforma.apariencia.edit'))
+        ->assertSee('--ac-menu: 17 24 39;', false);
+});
+
+it('gestiona el equipo de soporte sin exponerlo a las empresas', function (): void {
+    $this->actingAs($this->soporte)->post(route('plataforma.equipo.store'), [
+        'usuario' => 'soporte.dos', 'email' => 'soporte.dos@plataforma.test', 'dni' => '70880002',
+        'password' => 'ClaveSegura123', 'password_confirmation' => 'ClaveSegura123',
+    ])->assertSessionHas('success');
+
+    $nuevo = User::entreEmpresas()->where('usuario', 'soporte.dos')->firstOrFail();
+    expect($nuevo->empresa_id)->toBeNull()
+        ->and($nuevo->tieneAlcanceGlobal())->toBeTrue();
+
+    $this->actingAs($this->soporte)->patch(route('plataforma.equipo.estado', $this->soporte->id))->assertSessionHas('error');
+    $this->actingAs($this->soporte)->patch(route('plataforma.equipo.estado', $nuevo->id))->assertSessionHas('success');
+    expect($nuevo->refresh()->estado)->toBeFalse();
+
+    $this->actingAs($this->soporte)->get(route('plataforma.equipo.index'))->assertOk()->assertSee('soporte.dos');
+});
+
+it('permite al soporte devolver una empresa al formato de la plataforma', function (): void {
+    $this->empresa->update(['apariencia' => ['color_primario' => '#7c3aed']]);
+
+    $this->actingAs($this->soporte)->get(route('plataforma.apariencia.edit'))
+        ->assertOk()
+        ->assertSee('Personalizó: color principal');
+    $this->actingAs($this->soporte)->delete(route('plataforma.apariencia.empresa.restablecer', $this->empresa))
+        ->assertSessionHas('success');
+
+    expect($this->empresa->refresh()->apariencia)->toBeNull();
+});
+
+it('impide al personal de una empresa usar el panel de plataforma', function (): void {
+    $administrador = User::factory()->create(['dni' => '70880003', 'estado' => true]);
+    $administrador->assignRole('Administrador de empresa');
+
+    foreach (['plataforma.dashboard', 'plataforma.equipo.index', 'plataforma.apariencia.edit'] as $ruta) {
+        $this->actingAs($administrador)->get(route($ruta))->assertForbidden();
+    }
+    expect(Empresa::query()->count())->toBe(1);
+});

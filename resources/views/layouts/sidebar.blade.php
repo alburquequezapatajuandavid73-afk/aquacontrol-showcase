@@ -1,6 +1,6 @@
 @php
     // En su propio panel, la plataforma muestra su marca; en el resto, la de la empresa en contexto.
-    $enPanelPlataforma = request()->routeIs('plataforma.*');
+    $enPanelPlataforma = $enModoPlataforma || request()->routeIs('plataforma.*');
     $plataformaSidebar = $enPanelPlataforma ? \App\Models\ConfiguracionPlataforma::actual() : null;
     $iconoSidebar = $enPanelPlataforma ? $plataformaSidebar->icono : $empresaGlobal?->icono_marca;
     $nombreSidebar = $enPanelPlataforma
@@ -10,7 +10,7 @@
 <aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
     class="fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-menu text-white shadow-2xl transition-transform duration-200 lg:translate-x-0 lg:shadow-none">
     <div class="flex h-20 shrink-0 items-center justify-between border-b border-white/10 px-5">
-        <a href="{{ route('dashboard') }}" class="flex items-center gap-3" aria-label="Ir al panel principal">
+        <a href="{{ $enModoPlataforma ? route('plataforma.dashboard') : route('dashboard') }}" class="flex items-center gap-3" aria-label="Ir al panel principal">
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400 text-menu shadow-lg shadow-cyan-950/20">
                 @if($iconoSidebar)
                     <img src="{{ asset('storage/' . $iconoSidebar) }}" alt="" class="h-full w-full rounded-xl object-cover">
@@ -32,14 +32,25 @@
         @if($esPersonalPlataforma)
             <p class="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-indigo-300">Plataforma</p>
             <div class="mb-6 space-y-1">
+                <x-sidebar-link :href="route('plataforma.dashboard')" :active="request()->routeIs('plataforma.dashboard')" icon="home">Panel de plataforma</x-sidebar-link>
                 <x-sidebar-link :href="route('plataforma.empresas.index')" :active="request()->routeIs('plataforma.empresas.*')" icon="globe">Empresas</x-sidebar-link>
+                <x-sidebar-link :href="route('plataforma.equipo.index')" :active="request()->routeIs('plataforma.equipo.*')" icon="users">Equipo de soporte</x-sidebar-link>
                 <x-sidebar-link :href="route('plataforma.apariencia.edit')" :active="request()->routeIs('plataforma.apariencia.*')" icon="palette">Marca y apariencia</x-sidebar-link>
                 @can('modulo roles')
                     <x-sidebar-link :href="route('roles.index')" :active="request()->routeIs('roles.*')" icon="shield">Roles y permisos</x-sidebar-link>
                 @endcan
             </div>
-            <p class="mb-2 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">Empresa en soporte</p>
+            @if($enModoPlataforma)
+                <div class="rounded-xl border border-white/10 bg-white/[.04] p-3 text-xs text-slate-300">
+                    <p class="font-semibold text-white">Sin empresa seleccionada</p>
+                    <p class="mt-1">Entra a una empresa para ver y operar sus módulos con sus datos.</p>
+                    <a href="{{ route('plataforma.empresas.index') }}" class="mt-2 inline-block font-bold text-cyan-300 hover:text-cyan-200">Elegir empresa →</a>
+                </div>
+            @else
+                <p class="mb-2 truncate px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">Soporte · {{ $empresaGlobal?->nombre_comercial ?: $empresaGlobal?->razon_social }}</p>
+            @endif
         @endif
+        @unless($enModoPlataforma)
         <div class="space-y-1">
             @can('modulo dashboard')
                 <x-sidebar-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" icon="home">Resumen</x-sidebar-link>
@@ -104,6 +115,7 @@
                 @endcan
             </div>
         @endcanany
+        @endunless
     </nav>
 
     <div class="shrink-0 border-t border-white/10 p-3">

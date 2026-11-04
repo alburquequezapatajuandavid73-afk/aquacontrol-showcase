@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Sede;
 use App\Models\User;
+use App\Support\EmpresaActual;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -35,7 +36,10 @@ final class SedeOperativaService
     public function resolverDesdeRequest(Request $request): ?Sede
     {
         $usuario = $request->user();
-        if (! $usuario instanceof User) {
+        // En el panel de plataforma no se opera en ninguna sucursal.
+        if (! $usuario instanceof User || app(EmpresaActual::class)->enModoPlataforma()) {
+            $request->attributes->set(self::REQUEST_ATTRIBUTE, null);
+
             return null;
         }
 

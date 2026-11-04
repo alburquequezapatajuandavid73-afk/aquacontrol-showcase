@@ -18,9 +18,25 @@ final class EmpresaActual
 
     private ?Empresa $modelo = null;
 
+    /** El personal de plataforma navega su panel sin operar en ninguna empresa. */
+    private bool $modoPlataforma = false;
+
     public function id(): ?int
     {
         return $this->id;
+    }
+
+    public function enModoPlataforma(): bool
+    {
+        return $this->modoPlataforma;
+    }
+
+    public function establecerModoPlataforma(bool $activo): void
+    {
+        $this->modoPlataforma = $activo;
+        if ($activo) {
+            $this->establecer(null);
+        }
     }
 
     public function establecer(?int $id): void

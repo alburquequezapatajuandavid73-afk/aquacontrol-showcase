@@ -141,7 +141,7 @@ class EmpresasController extends Controller
     {
         $this->salirDeEmpresa($request);
 
-        return redirect()->route('plataforma.empresas.index')->with('success', 'Volviste al panel de plataforma.');
+        return redirect()->route('plataforma.dashboard')->with('success', 'Volviste al panel de plataforma.');
     }
 
     private function salirDeEmpresa(Request $request): void

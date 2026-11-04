@@ -25,31 +25,53 @@ class ResolverEmpresaActual
 
     public function __construct(private readonly EmpresaActual $empresaActual) {}
 
+    /** Pantallas que el personal de plataforma usa sin haber entrado a una empresa. */
+    public const RUTAS_DE_PLATAFORMA = ['plataforma.*', 'profile.*', 'roles.*'];
+
     public function handle(Request $request, Closure $next): Response
     {
         $anterior = $this->empresaActual->id();
-        $this->empresaActual->establecer($this->resolver($request));
+        $modoAnterior = $this->empresaActual->enModoPlataforma();
+        $usuario = $request->user();
 
         try {
+            if ($usuario instanceof User && $usuario->tieneAlcanceGlobal()) {
+                $soporte = $this->empresaDeSoporte($request);
+                if ($soporte === null) {
+                    // El personal de plataforma no usa la app móvil.
+                    abort_if($request->is('api/*'), 403, 'Tu rol no tiene acceso a la aplicación móvil.');
+                    // Sin empresa elegida, el soporte solo navega su panel: nunca opera "por defecto" en una empresa.
+                    if (! $request->routeIs(self::RUTAS_DE_PLATAFORMA)) {
+                        return redirect()->route('plataforma.dashboard')
+                            ->with('warning', 'Elige una empresa en el panel de plataforma para operar con sus datos.');
+                    }
+                    $this->empresaActual->establecerModoPlataforma(true);
+                } else {
+                    $this->empresaActual->establecer($soporte);
+                }
+            } else {
+                $this->empresaActual->establecer($this->resolver($request));
+            }
+
             return $next($request);
         } finally {
+            $this->empresaActual->establecerModoPlataforma($modoAnterior);
             $this->empresaActual->establecer($anterior);
         }
+    }
+
+    /** Empresa que el soporte eligió en esta sesión, si sigue activa. */
+    private function empresaDeSoporte(Request $request): ?int
+    {
+        $elegida = $request->hasSession() ? $request->session()->get(self::SESION_EMPRESA) : null;
+        $activa = $elegida ? Empresa::query()->where('activo', true)->whereKey($elegida)->value('id') : null;
+
+        return $activa === null ? null : (int) $activa;
     }
 
     private function resolver(Request $request): int
     {
         $usuario = $request->user();
-
-        if ($usuario instanceof User && $usuario->tieneAlcanceGlobal()) {
-            $elegida = $request->hasSession() ? $request->session()->get(self::SESION_EMPRESA) : null;
-            $activa = $elegida ? Empresa::query()->where('activo', true)->find($elegida) : null;
-
-            $respaldo = $usuario->empresa_id ?? $this->empresaActual->predeterminadaId();
-            abort_if($respaldo === null, 503, 'No hay empresas configuradas.');
-
-            return (int) ($activa?->getKey() ?? $respaldo);
-        }
 
         if ($usuario instanceof User || $usuario instanceof Cliente) {
             $empresaId = $usuario->empresa_id ?? $this->unicaOFalla($request);

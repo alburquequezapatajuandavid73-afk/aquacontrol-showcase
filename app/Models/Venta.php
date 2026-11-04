@@ -93,6 +93,12 @@ class Venta extends Model
         return $this->belongsTo(CierreCaja::class, 'cierre_caja_id');
     }
 
+    /** Ventas que cuentan para indicadores: todas salvo las anuladas. */
+    public function scopeVigentes($query)
+    {
+        return $query->where('estadoVenta', '!=', self::ESTADO_ANULADO);
+    }
+
     public function scopeComprobanteDisponible($query)
     {
         return $query->whereNotNull('comprobante_disponible_at')

@@ -55,8 +55,9 @@ final class AparienciaService
             return $request->attributes->get('apariencia');
         }
 
-        $empresa = $this->empresaVisible();
-        $apariencia = $request->routeIs('plataforma.*') || $empresa === null
+        $enPanelPlataforma = app(EmpresaActual::class)->enModoPlataforma() || $request->routeIs('plataforma.*');
+        $empresa = $enPanelPlataforma ? null : $this->empresaVisible();
+        $apariencia = $empresa === null
             ? $this->resolverPlataforma()
             : $this->resolver($empresa, $request->attributes->get(SedeOperativaService::REQUEST_ATTRIBUTE));
         $request->attributes->set('apariencia', $apariencia);

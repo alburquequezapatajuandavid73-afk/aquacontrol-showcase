@@ -15,7 +15,10 @@
         str_starts_with($routeName, 'asistencia') => 'Asistencia',
         str_starts_with($routeName, 'usuarios.') => 'Usuarios',
         str_starts_with($routeName, 'roles.') => 'Roles y permisos',
-        str_starts_with($routeName, 'plataforma.') => 'Plataforma',
+        $routeName === 'plataforma.dashboard' => 'Panel de plataforma',
+        str_starts_with($routeName, 'plataforma.equipo.') => 'Equipo de soporte',
+        str_starts_with($routeName, 'plataforma.apariencia.') => 'Marca y apariencia',
+        str_starts_with($routeName, 'plataforma.') => 'Empresas',
         str_starts_with($routeName, 'apariencia.') => 'Apariencia',
         str_starts_with($routeName, 'profile.') => 'Mi perfil',
         default => 'Panel de control',
@@ -23,7 +26,7 @@
 @endphp
 
 <header class="sticky top-0 z-30 border-b border-slate-200/90 bg-white/90 backdrop-blur-xl">
-    @if($esPersonalPlataforma && $empresaGlobal)
+    @if($esPersonalPlataforma && ! $enModoPlataforma && $empresaGlobal)
         {{-- Modo soporte: deja claro con qué empresa se está operando antes de tocar datos. --}}
         <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-600 px-4 py-1.5 text-xs text-white sm:px-6 lg:px-8">
             <p class="min-w-0 truncate">
@@ -58,7 +61,9 @@
             <div class="min-w-0">
                 <p class="truncate text-sm font-semibold text-slate-900">{{ $section }}</p>
                 <p class="hidden truncate text-xs text-slate-500 sm:block">
-                    @if($sedeOperativaGlobal)
+                    @if($enModoPlataforma)
+                        Panel de plataforma · sin empresa seleccionada
+                    @elseif($sedeOperativaGlobal)
                         Sede operativa: <strong class="text-slate-700">{{ $sedeOperativaGlobal->nombre }}</strong>
                     @else
                         Sede operativa pendiente
@@ -68,7 +73,23 @@
         </div>
 
         <div class="flex items-center gap-2">
-            @if($puedeCambiarSedeOperativaGlobal && $sedesOperativasGlobal->isNotEmpty())
+            @if($enModoPlataforma)
+                <div class="relative" x-data="{ abierto: false }" @click.outside="abierto=false">
+                    <button type="button" @click="abierto=!abierto" class="inline-flex items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-black text-sky-800">
+                        Entrar a una empresa <span>⌄</span>
+                    </button>
+                    <div x-cloak x-show="abierto" x-transition class="absolute right-0 z-50 mt-2 max-h-80 w-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                        <p class="px-3 py-2 text-[10px] font-black uppercase tracking-wider text-slate-400">Operar como soporte en</p>
+                        @forelse($empresasPlataformaGlobal as $empresaOpcion)
+                            <form method="POST" action="{{ route('plataforma.empresas.entrar', $empresaOpcion) }}">@csrf
+                                <button class="w-full truncate rounded-xl px-3 py-2 text-left text-xs font-bold text-slate-600 hover:bg-slate-50">{{ $empresaOpcion->nombre_comercial ?: $empresaOpcion->razon_social }}</button>
+                            </form>
+                        @empty
+                            <p class="px-3 py-2 text-xs text-slate-500">No hay empresas activas.</p>
+                        @endforelse
+                    </div>
+                </div>
+            @elseif($puedeCambiarSedeOperativaGlobal && $sedesOperativasGlobal->isNotEmpty())
                 <div class="relative" x-data="{ abierto: false }" @click.outside="abierto=false">
                     <button type="button" @click="abierto=!abierto" class="inline-flex max-w-36 items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-black text-sky-800 sm:max-w-64">
                         <span class="h-2 w-2 shrink-0 rounded-full bg-sky-500"></span><span class="truncate">{{ $sedeOperativaGlobal?->nombre ?? 'Seleccionar sede' }}</span><span>⌄</span>

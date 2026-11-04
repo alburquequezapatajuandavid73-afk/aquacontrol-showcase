@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Plataforma;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\GuardarAparienciaRequest;
 use App\Models\ConfiguracionPlataforma;
+use App\Models\Empresa;
 use App\Services\AparienciaService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Storage;
@@ -26,7 +27,16 @@ class AparienciaController extends Controller
             'plataforma' => $plataforma,
             'capa' => $this->apariencia->limpiar($plataforma->apariencia),
             'heredado' => AparienciaService::PREDETERMINADA,
+            'empresas' => Empresa::query()->orderBy('razon_social')->get(['id', 'razon_social', 'nombre_comercial', 'activo', 'apariencia']),
         ]);
+    }
+
+    /** Soporte: devuelve una empresa al formato de la plataforma (no toca sus sucursales). */
+    public function restablecerEmpresa(Empresa $empresa): RedirectResponse
+    {
+        $empresa->update(['apariencia' => null]);
+
+        return back()->with('success', ($empresa->nombre_comercial ?: $empresa->razon_social).' vuelve a seguir el formato de la plataforma.');
     }
 
     public function update(GuardarAparienciaRequest $request): RedirectResponse

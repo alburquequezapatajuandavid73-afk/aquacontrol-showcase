@@ -39,6 +39,35 @@
                 @include('apariencia._campos', ['capa' => $capa, 'heredado' => $heredado, 'origen' => 'el sistema'])
                 <div class="flex justify-end"><button class="btn-primary justify-center">Guardar marca y apariencia</button></div>
             </form>
+
+            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+                <div class="border-b border-slate-100 p-6">
+                    <h2 class="text-sm font-black uppercase tracking-wider text-slate-700">¿Qué empresas usan este formato?</h2>
+                    <p class="text-xs text-slate-500">Al entrar a una empresa en modo soporte verás sus propios colores. Las que personalizaron su apariencia no cambian al guardar aquí; puedes devolverlas al formato de la plataforma.</p>
+                </div>
+                <ul class="divide-y divide-slate-100">
+                    @foreach($empresas as $empresa)
+                        @php($personalizado = array_keys(array_filter($empresa->apariencia ?? [])))
+                        <li class="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div>
+                                <p class="font-black text-slate-900">{{ $empresa->nombre_comercial ?: $empresa->razon_social }} @unless($empresa->activo)<span class="text-xs font-semibold text-slate-400">(desactivada)</span>@endunless</p>
+                                <p class="text-xs text-slate-500">
+                                    {{ $personalizado === []
+                                        ? 'Sigue el formato de la plataforma'
+                                        : 'Personalizó: '.collect($personalizado)->map(fn ($clave) => ['color_primario' => 'color principal', 'color_acento' => 'acento', 'color_menu' => 'menú', 'modo' => 'modo', 'tipografia' => 'tipografía', 'bordes' => 'bordes'][$clave] ?? $clave)->implode(', ') }}
+                                </p>
+                            </div>
+                            @unless($personalizado === [])
+                                <form method="POST" action="{{ route('plataforma.apariencia.empresa.restablecer', $empresa) }}"
+                                    onsubmit="return confirm({{ Illuminate\Support\Js::from('¿Devolver '.($empresa->nombre_comercial ?: $empresa->razon_social).' al formato de la plataforma?') }})">
+                                    @csrf @method('DELETE')
+                                    <button class="rounded-xl bg-slate-100 px-3 py-2 text-xs font-black text-slate-700 hover:bg-slate-200">Usar formato de la plataforma</button>
+                                </form>
+                            @endunless
+                        </li>
+                    @endforeach
+                </ul>
+            </section>
         </div>
     </div>
 </x-app-layout>

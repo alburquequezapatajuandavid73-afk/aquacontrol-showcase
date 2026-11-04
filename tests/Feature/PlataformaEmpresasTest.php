@@ -15,6 +15,7 @@ use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\RoleSeeder;
 
 beforeEach(function (): void {
+    $this->soporteEntraAEmpresa = false;
     $this->seed([RoleSeeder::class, PermissionSeeder::class, RolePermissionSeeder::class]);
     empresaPrueba(['codigo' => 'agua-norte', 'razon_social' => 'Agua Norte S.A.C.', 'ruc' => '20123456789', 'direccion' => 'Planta Norte']);
 });

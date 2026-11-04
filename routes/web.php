@@ -16,7 +16,9 @@ use App\Http\Controllers\KardexController;
 use App\Http\Controllers\MermaController;
 use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\Plataforma\AparienciaController as PlataformaAparienciaController;
+use App\Http\Controllers\Plataforma\DashboardController as PlataformaDashboardController;
 use App\Http\Controllers\Plataforma\EmpresasController as PlataformaEmpresasController;
+use App\Http\Controllers\Plataforma\EquipoController as PlataformaEquipoController;
 use App\Http\Controllers\PrecioProductoController;
 use App\Http\Controllers\ProduccionController;
 use App\Http\Controllers\ProductoController;
@@ -53,7 +55,8 @@ Route::middleware(['auth', 'check.estado', ResolverEmpresaActual::class, Resolve
 
     // 🌐 PLATAFORMA: alta y soporte de empresas (solo personal de plataforma)
     Route::prefix('plataforma')->name('plataforma.')->middleware('role:'.User::ROL_PLATAFORMA)->group(function (): void {
-        Route::get('/', [PlataformaEmpresasController::class, 'index'])->name('empresas.index');
+        Route::get('/', PlataformaDashboardController::class)->name('dashboard');
+        Route::get('/empresas', [PlataformaEmpresasController::class, 'index'])->name('empresas.index');
         Route::get('/empresas/crear', [PlataformaEmpresasController::class, 'create'])->name('empresas.create');
         Route::post('/empresas', [PlataformaEmpresasController::class, 'store'])->name('empresas.store');
         Route::get('/empresas/{empresa}/editar', [PlataformaEmpresasController::class, 'edit'])->name('empresas.edit');
@@ -63,6 +66,10 @@ Route::middleware(['auth', 'check.estado', ResolverEmpresaActual::class, Resolve
         Route::delete('/contexto', [PlataformaEmpresasController::class, 'salir'])->name('contexto.salir');
         Route::get('/apariencia', [PlataformaAparienciaController::class, 'edit'])->name('apariencia.edit');
         Route::put('/apariencia', [PlataformaAparienciaController::class, 'update'])->name('apariencia.update');
+        Route::delete('/empresas/{empresa}/apariencia', [PlataformaAparienciaController::class, 'restablecerEmpresa'])->name('apariencia.empresa.restablecer');
+        Route::get('/equipo', [PlataformaEquipoController::class, 'index'])->name('equipo.index');
+        Route::post('/equipo', [PlataformaEquipoController::class, 'store'])->name('equipo.store');
+        Route::patch('/equipo/{usuario}/estado', [PlataformaEquipoController::class, 'cambiarEstado'])->name('equipo.estado');
     });
 
     Route::patch('/contexto-operativo/sede', [SedeOperativaController::class, 'update'])->name('contexto.sede.update');

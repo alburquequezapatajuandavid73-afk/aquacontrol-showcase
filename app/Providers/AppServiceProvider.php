@@ -50,14 +50,31 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.*', function ($view): void {
             $usuario = auth()->user();
             $esPlataforma = $usuario instanceof User && $usuario->tieneAlcanceGlobal();
+            // Modo plataforma: el soporte está en su panel, sin empresa ni sucursal en contexto.
+            $enModoPlataforma = app(EmpresaActual::class)->enModoPlataforma();
+            if ($enModoPlataforma) {
+                $view->with([
+                    'esPersonalPlataforma' => true,
+                    'enModoPlataforma' => true,
+                    'empresasPlataformaGlobal' => Empresa::query()->activas()->orderBy('razon_social')->get(['id', 'razon_social', 'nombre_comercial']),
+                    'sedeOperativaGlobal' => null,
+                    'puedeCambiarSedeOperativaGlobal' => false,
+                    'sedesOperativasGlobal' => collect(),
+                    'alertasStockCritico' => collect(),
+                ]);
+
+                return;
+            }
+
             $view->with([
                 'esPersonalPlataforma' => $esPlataforma,
+                'enModoPlataforma' => false,
                 'empresasPlataformaGlobal' => $esPlataforma
                     ? Empresa::query()->activas()->orderBy('razon_social')->get(['id', 'razon_social', 'nombre_comercial'])
                     : collect(),
                 'sedeOperativaGlobal' => request()->attributes->get(SedeOperativaService::REQUEST_ATTRIBUTE),
-                'puedeCambiarSedeOperativaGlobal' => $usuario instanceof User && $usuario->tieneAlcanceGlobal(),
-                'sedesOperativasGlobal' => $usuario instanceof User && $usuario->tieneAlcanceGlobal()
+                'puedeCambiarSedeOperativaGlobal' => $esPlataforma,
+                'sedesOperativasGlobal' => $esPlataforma
                     ? Sede::query()->activas()->orderByDesc('es_principal')->orderBy('nombre')->get(['id', 'nombre', 'es_principal'])
                     : collect(),
                 'alertasStockCritico' => collect()
@@ -74,7 +91,8 @@ class AppServiceProvider extends ServiceProvider
         });
         // Comparte los datos de la empresa en contexto con todas las vistas.
         View::composer('*', function ($view): void {
-            $view->with('empresaGlobal', app(EmpresaActual::class)->modelo());
+            $empresaActual = app(EmpresaActual::class);
+            $view->with('empresaGlobal', $empresaActual->enModoPlataforma() ? null : $empresaActual->modelo());
         });
     }
 }
