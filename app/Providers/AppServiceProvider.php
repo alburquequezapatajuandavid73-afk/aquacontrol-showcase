@@ -50,12 +50,15 @@ class AppServiceProvider extends ServiceProvider
         View::composer('layouts.*', function ($view): void {
             $usuario = auth()->user();
             $esPlataforma = $usuario instanceof User && $usuario->tieneAlcanceGlobal();
-            // Modo plataforma: el soporte está en su panel, sin empresa ni sucursal en contexto.
-            $enModoPlataforma = app(EmpresaActual::class)->enModoPlataforma();
+            // Modo plataforma: el soporte está en su panel. Las pantallas de plataforma siempre se
+            // presentan así, aunque haya una empresa abierta en soporte, para no mezclar menús.
+            $empresaActual = app(EmpresaActual::class);
+            $enModoPlataforma = $empresaActual->enModoPlataforma() || ($esPlataforma && request()->routeIs('plataforma.*'));
             if ($enModoPlataforma) {
                 $view->with([
                     'esPersonalPlataforma' => true,
                     'enModoPlataforma' => true,
+                    'empresaEnSoporte' => $empresaActual->enModoPlataforma() ? null : $empresaActual->modelo(),
                     'empresasPlataformaGlobal' => Empresa::query()->activas()->orderBy('razon_social')->get(['id', 'razon_social', 'nombre_comercial']),
                     'sedeOperativaGlobal' => null,
                     'puedeCambiarSedeOperativaGlobal' => false,
@@ -69,6 +72,7 @@ class AppServiceProvider extends ServiceProvider
             $view->with([
                 'esPersonalPlataforma' => $esPlataforma,
                 'enModoPlataforma' => false,
+                'empresaEnSoporte' => null,
                 'empresasPlataformaGlobal' => $esPlataforma
                     ? Empresa::query()->activas()->orderBy('razon_social')->get(['id', 'razon_social', 'nombre_comercial'])
                     : collect(),

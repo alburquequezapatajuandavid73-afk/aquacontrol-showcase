@@ -66,7 +66,12 @@ Route::middleware(['auth', 'check.estado', ResolverEmpresaActual::class, Resolve
         Route::delete('/contexto', [PlataformaEmpresasController::class, 'salir'])->name('contexto.salir');
         Route::get('/apariencia', [PlataformaAparienciaController::class, 'edit'])->name('apariencia.edit');
         Route::put('/apariencia', [PlataformaAparienciaController::class, 'update'])->name('apariencia.update');
-        Route::delete('/empresas/{empresa}/apariencia', [PlataformaAparienciaController::class, 'restablecerEmpresa'])->name('apariencia.empresa.restablecer');
+        Route::get('/apariencia/empresas/{empresa}', [PlataformaAparienciaController::class, 'editEmpresa'])->name('apariencia.empresa.edit');
+        Route::put('/apariencia/empresas/{empresa}', [PlataformaAparienciaController::class, 'updateEmpresa'])->name('apariencia.empresa.update');
+        Route::delete('/apariencia/empresas/{empresa}', [PlataformaAparienciaController::class, 'restablecerEmpresa'])->name('apariencia.empresa.restablecer');
+        Route::get('/apariencia/empresas/{empresa}/sucursales/{sede}', [PlataformaAparienciaController::class, 'editSucursal'])->whereNumber('sede')->name('apariencia.sucursal.edit');
+        Route::put('/apariencia/empresas/{empresa}/sucursales/{sede}', [PlataformaAparienciaController::class, 'updateSucursal'])->whereNumber('sede')->name('apariencia.sucursal.update');
+        Route::delete('/apariencia/empresas/{empresa}/sucursales/{sede}', [PlataformaAparienciaController::class, 'restablecerSucursal'])->whereNumber('sede')->name('apariencia.sucursal.restablecer');
         Route::get('/equipo', [PlataformaEquipoController::class, 'index'])->name('equipo.index');
         Route::post('/equipo', [PlataformaEquipoController::class, 'store'])->name('equipo.store');
         Route::patch('/equipo/{usuario}/estado', [PlataformaEquipoController::class, 'cambiarEstado'])->name('equipo.estado');

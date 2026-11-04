@@ -40,7 +40,13 @@
                     <x-sidebar-link :href="route('roles.index')" :active="request()->routeIs('roles.*')" icon="shield">Roles y permisos</x-sidebar-link>
                 @endcan
             </div>
-            @if($enModoPlataforma)
+            @if($enModoPlataforma && $empresaEnSoporte)
+                <div class="rounded-xl border border-white/10 bg-white/[.04] p-3 text-xs text-slate-300">
+                    <p class="font-semibold text-white">Empresa abierta en soporte</p>
+                    <p class="mt-1 truncate">{{ $empresaEnSoporte->nombre_comercial ?: $empresaEnSoporte->razon_social }}</p>
+                    <a href="{{ route('dashboard') }}" class="mt-2 inline-block font-bold text-cyan-300 hover:text-cyan-200">Ir a sus módulos →</a>
+                </div>
+            @elseif($enModoPlataforma)
                 <div class="rounded-xl border border-white/10 bg-white/[.04] p-3 text-xs text-slate-300">
                     <p class="font-semibold text-white">Sin empresa seleccionada</p>
                     <p class="mt-1">Entra a una empresa para ver y operar sus módulos con sus datos.</p>

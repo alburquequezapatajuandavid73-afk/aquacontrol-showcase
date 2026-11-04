@@ -61,7 +61,9 @@
             <div class="min-w-0">
                 <p class="truncate text-sm font-semibold text-slate-900">{{ $section }}</p>
                 <p class="hidden truncate text-xs text-slate-500 sm:block">
-                    @if($enModoPlataforma)
+                    @if($enModoPlataforma && $empresaEnSoporte)
+                        Panel de plataforma · empresa abierta en soporte: <strong class="text-slate-700">{{ $empresaEnSoporte->nombre_comercial ?: $empresaEnSoporte->razon_social }}</strong>
+                    @elseif($enModoPlataforma)
                         Panel de plataforma · sin empresa seleccionada
                     @elseif($sedeOperativaGlobal)
                         Sede operativa: <strong class="text-slate-700">{{ $sedeOperativaGlobal->nombre }}</strong>

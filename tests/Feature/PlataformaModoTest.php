@@ -4,6 +4,7 @@ use App\Models\ConfiguracionPlataforma;
 use App\Models\Empresa;
 use App\Models\Sede;
 use App\Models\User;
+use App\Support\EmpresaActual;
 use Database\Seeders\PermissionSeeder;
 use Database\Seeders\RolePermissionSeeder;
 use Database\Seeders\RoleSeeder;
@@ -95,4 +96,44 @@ it('impide al personal de una empresa usar el panel de plataforma', function ():
         $this->actingAs($administrador)->get(route($ruta))->assertForbidden();
     }
     expect(Empresa::query()->count())->toBe(1);
+});
+
+it('permite al soporte personalizar cualquier empresa y sus sucursales desde su panel', function (): void {
+    $sur = Empresa::create(['codigo' => 'agua-sur', 'razon_social' => 'Agua Sur S.A.C.', 'ruc' => '20999888777', 'direccion' => 'Sur']);
+    $sedeSur = app(EmpresaActual::class)->ejecutarComo($sur->id, fn () => Sede::create(['codigo' => 'SUR-01', 'nombre' => 'Planta Sur', 'activo' => true]));
+    $sedeNorte = Sede::entreEmpresas()->where('codigo', 'NORTE-01')->firstOrFail();
+
+    $this->actingAs($this->soporte)->get(route('plataforma.apariencia.empresa.edit', $sur))
+        ->assertOk()
+        ->assertSee('Apariencia de Agua Sur S.A.C.')
+        ->assertSee('Planta Sur');
+
+    $this->actingAs($this->soporte)->put(route('plataforma.apariencia.empresa.update', $sur), [
+        'apariencia' => ['color_primario' => '#be123c', 'modo' => 'oscuro'],
+        'heredar' => ['color_primario' => '0', 'color_acento' => '1', 'color_menu' => '1'],
+    ])->assertRedirect(route('plataforma.apariencia.empresa.edit', $sur));
+    $this->actingAs($this->soporte)->put(route('plataforma.apariencia.sucursal.update', [$sur, $sedeSur->id]), [
+        'apariencia' => ['color_menu' => '#14532d'],
+        'heredar' => ['color_primario' => '1', 'color_acento' => '1', 'color_menu' => '0'],
+    ])->assertRedirect();
+
+    expect($sur->refresh()->apariencia)->toBe(['color_primario' => '#be123c', 'modo' => 'oscuro'])
+        ->and($sedeSur->refresh()->apariencia)->toBe(['color_menu' => '#14532d'])
+        ->and(ConfiguracionPlataforma::actual()->apariencia)->toBeNull();
+
+    // La sucursal debe pertenecer a la empresa indicada en la URL.
+    $this->actingAs($this->soporte)->get(route('plataforma.apariencia.sucursal.edit', [$sur, $sedeNorte->id]))->assertNotFound();
+
+    $this->actingAs($this->soporte)->delete(route('plataforma.apariencia.sucursal.restablecer', [$sur, $sedeSur->id]))->assertRedirect();
+    expect($sedeSur->refresh()->apariencia)->toBeNull();
+});
+
+it('muestra las pantallas de plataforma sin mezclar el menú de la empresa abierta', function (): void {
+    $this->actingAs($this->soporte)->post(route('plataforma.empresas.entrar', $this->empresa));
+
+    $this->actingAs($this->soporte)->get(route('plataforma.apariencia.edit'))
+        ->assertOk()
+        ->assertSee('Empresa abierta en soporte')
+        ->assertDontSee('Punto de venta')
+        ->assertDontSee('Seleccionar sede');
 });
