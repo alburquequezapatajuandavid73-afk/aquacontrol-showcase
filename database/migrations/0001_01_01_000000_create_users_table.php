@@ -24,10 +24,6 @@ $table->string('password');
 
 $table->boolean('estado')->default(true);
 
-$table->unsignedBigInteger('rol_id')->nullable();
-
-$table->unsignedBigInteger('trabajador_id')->nullable();
-
 $table->rememberToken();
 
 $table->timestamps();

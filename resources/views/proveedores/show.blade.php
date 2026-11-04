@@ -1,0 +1,24 @@
+<x-app-layout>
+    <div class="min-h-screen bg-slate-50/70 py-8">
+        <div class="mx-auto max-w-7xl space-y-6 px-4 sm:px-6 lg:px-8">
+            <header class="rounded-3xl bg-slate-900 p-6 text-white shadow-xl">
+                <a href="{{ route('proveedores.index') }}" class="text-xs font-black text-sky-300">← Volver a proveedores</a>
+                <div class="mt-4 flex flex-col gap-4 md:flex-row md:items-end md:justify-between"><div><div class="flex items-center gap-2"><span class="rounded-full px-3 py-1 text-[10px] font-black {{ $proveedor->estado ? 'bg-emerald-400/20 text-emerald-300' : 'bg-slate-700 text-slate-300' }}">{{ $proveedor->estado ? 'ACTIVO' : 'INACTIVO' }}</span><span class="text-xs font-bold uppercase text-slate-400">{{ $proveedor->categoria_insumo }}</span></div><h1 class="mt-2 text-3xl font-black">{{ $proveedor->razon_social }}</h1><p class="mt-1 text-sm text-slate-300">{{ $proveedor->ruc_dni }} · {{ $proveedor->direccion ?: 'Sin dirección registrada' }}</p></div><a href="{{ route('compras.create', ['proveedor' => $proveedor->id]) }}" class="btn-primary justify-center">Registrar compra</a></div>
+            </header>
+
+            <section class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <x-erp.metric-card label="Compras recibidas" :value="$metricas['cantidad']" tone="sky" />
+                <x-erp.metric-card label="Total adquirido" :value="'S/ '.number_format($metricas['total'], 2)" tone="emerald" />
+                <x-erp.metric-card label="Compras a crédito" :value="'S/ '.number_format($metricas['credito'], 2)" tone="rose" />
+                <x-erp.metric-card label="Insumos vinculados" :value="$proveedor->insumos->count()" tone="amber" />
+            </section>
+
+            <section class="grid gap-6 lg:grid-cols-3">
+                <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm"><h2 class="font-black text-slate-900">Contacto</h2><dl class="mt-4 space-y-3 text-sm"><div><dt class="text-xs font-bold text-slate-400">TELÉFONO</dt><dd class="font-semibold text-slate-800">{{ $proveedor->telefono ?: 'No registrado' }}</dd></div><div><dt class="text-xs font-bold text-slate-400">CORREO</dt><dd class="break-all font-semibold text-slate-800">{{ $proveedor->email ?: 'No registrado' }}</dd></div><div><dt class="text-xs font-bold text-slate-400">DIRECCIÓN</dt><dd class="font-semibold text-slate-800">{{ $proveedor->direccion ?: 'No registrada' }}</dd></div></dl></div>
+                <div class="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2"><h2 class="font-black text-slate-900">Materias primas suministradas</h2><div class="mt-4 flex flex-wrap gap-2">@forelse($proveedor->insumos as $insumo)<span class="rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-bold text-sky-800">{{ $insumo->nombre_insumo }} · {{ $insumo->unidad_medida }}</span>@empty<p class="text-sm text-slate-500">Todavía no tiene insumos vinculados.</p>@endforelse</div></div>
+            </section>
+
+            <section class="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"><div class="border-b border-slate-100 p-6"><h2 class="font-black text-slate-900">Historial de compras</h2><p class="text-xs text-slate-500">Comprobantes, responsables y lotes entregados.</p></div><div class="overflow-x-auto"><table class="w-full min-w-[900px] text-left text-sm"><thead class="bg-slate-50 text-[10px] font-black uppercase text-slate-500"><tr><th class="p-4">Fecha</th><th class="p-4">Documento</th><th class="p-4">Estado</th><th class="p-4">Lotes</th><th class="p-4">Responsable</th><th class="p-4 text-right">Total</th></tr></thead><tbody class="divide-y divide-slate-100">@forelse($compras as $compra)<tr><td class="p-4 font-semibold">{{ $compra->fecha_compra->format('d/m/Y') }}</td><td class="p-4"><strong>{{ $compra->tipo_comprobante }}</strong><span class="block text-xs text-slate-500">{{ $compra->serie_numero }}</span></td><td class="p-4"><x-erp.status-badge :status="strtolower($compra->estado_compra)" :label="$compra->estado_compra" /></td><td class="p-4">@foreach($compra->detalles as $detalle)<span class="block text-xs"><strong>{{ $detalle->inventario->nombre_insumo }}</strong>: {{ $detalle->lote?->codigo_lote ?? 'Pendiente de recepción' }}</span>@endforeach</td><td class="p-4 text-xs">Registró: {{ $compra->usuario?->name ?? 'No disponible' }}@if($compra->recibidoPor)<span class="block">Recibió: {{ $compra->recibidoPor->name }}</span>@endif</td><td class="p-4 text-right font-black">S/ {{ number_format((float) $compra->total, 2) }}</td></tr>@empty<tr><td colspan="6" class="p-10 text-center text-slate-500">Sin compras registradas.</td></tr>@endforelse</tbody></table></div><div class="border-t border-slate-100 p-4">{{ $compras->links() }}</div></section>
+        </div>
+    </div>
+</x-app-layout>

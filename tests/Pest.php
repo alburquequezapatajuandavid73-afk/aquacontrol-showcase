@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\Empresa;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -47,4 +48,13 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/**
+ * La migración multiempresa crea la empresa principal (id 1); las pruebas completan
+ * sus datos en lugar de crear una segunda empresa.
+ */
+function empresaPrueba(array $datos = []): Empresa
+{
+    return Empresa::query()->updateOrCreate(['id' => 1], [...$datos, 'activo' => true]);
 }

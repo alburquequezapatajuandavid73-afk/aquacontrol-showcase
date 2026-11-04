@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Delivery;
 use Illuminate\Http\Request;
+use App\Models\Actividad;
 
 class DeliveryController extends Controller
 {

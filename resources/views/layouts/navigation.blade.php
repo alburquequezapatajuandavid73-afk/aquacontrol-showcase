@@ -1,149 +1,109 @@
-<nav x-data="{ open: false }" class="bg-white border-b border-gray-200 shadow-sm">
-    
-    <div class="px-8">
-        <div class="flex items-center justify-between h-20">
-            
-            {{-- Breadcrumb / Título --}}
-            <div class="flex items-center space-x-4">
-                <div class="hidden lg:block">
-                    <h2 class="text-xl font-bold text-gray-800">
-                        @if(request()->routeIs('dashboard'))
-                            Panel de Control
-                        @elseif(request()->routeIs('usuarios.*'))
-                            Gestión de Usuarios
-                        @else
-                            {{ ucfirst(request()->segment(1)) }}
-                        @endif
-                    </h2>
-                    <p class="text-sm text-gray-500">{{ \Carbon\Carbon::now()->format('l, d \d\e F \d\e Y') }}</p>
-                </div>
-            </div>
+@php
+    $routeName = request()->route()?->getName() ?? '';
+    $section = match (true) {
+        str_starts_with($routeName, 'ventas.') => 'Ventas y caja',
+        str_starts_with($routeName, 'cobranzas.') => 'Cobranzas',
+        str_starts_with($routeName, 'clientes.') => 'Clientes',
+        str_starts_with($routeName, 'pedidos.') => 'Reparto',
+        str_starts_with($routeName, 'reparto.') => 'Reparto',
+        str_starts_with($routeName, 'compras.') => 'Compras',
+        str_starts_with($routeName, 'proveedores.') => 'Proveedores',
+        str_starts_with($routeName, 'inventarios.') => 'Inventario',
+        str_starts_with($routeName, 'produccion.') => 'Producción',
+        str_starts_with($routeName, 'precios.') => 'Tarifas',
+        str_starts_with($routeName, 'empresa.') => 'Empresa',
+        str_starts_with($routeName, 'asistencia') => 'Asistencia',
+        str_starts_with($routeName, 'usuarios.') => 'Usuarios',
+        str_starts_with($routeName, 'roles.') => 'Roles y permisos',
+        str_starts_with($routeName, 'plataforma.') => 'Plataforma',
+        str_starts_with($routeName, 'apariencia.') => 'Apariencia',
+        str_starts_with($routeName, 'profile.') => 'Mi perfil',
+        default => 'Panel de control',
+    };
+@endphp
 
-            {{-- Barra de búsqueda y usuario --}}
-            <div class="flex items-center space-x-4">
-                
-                {{-- Buscador --}}
-                <div class="hidden md:flex items-center">
-                    <div class="relative">
-                        <input type="text" placeholder="Buscar..." 
-                               class="w-72 pl-11 pr-4 py-2.5 bg-gray-50 border border-gray-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all">
-                        <svg class="w-5 h-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
-                        </svg>
+<header class="sticky top-0 z-30 border-b border-slate-200/90 bg-white/90 backdrop-blur-xl">
+    @if($esPersonalPlataforma && $empresaGlobal)
+        {{-- Modo soporte: deja claro con qué empresa se está operando antes de tocar datos. --}}
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-600 px-4 py-1.5 text-xs text-white sm:px-6 lg:px-8">
+            <p class="min-w-0 truncate">
+                <span class="font-black uppercase tracking-wider text-indigo-200">Modo soporte</span>
+                · Operando en <strong>{{ $empresaGlobal->nombre_comercial ?: $empresaGlobal->razon_social }}</strong>
+            </p>
+            <div class="flex items-center gap-2" x-data="{ abierto: false }" @click.outside="abierto=false">
+                <div class="relative">
+                    <button type="button" @click="abierto=!abierto" class="rounded-lg bg-white/15 px-2.5 py-1 font-bold hover:bg-white/25">Cambiar empresa ⌄</button>
+                    <div x-cloak x-show="abierto" x-transition class="absolute right-0 z-50 mt-2 max-h-80 w-72 overflow-y-auto rounded-2xl border border-slate-200 bg-white p-2 text-slate-700 shadow-xl">
+                        @foreach($empresasPlataformaGlobal as $empresaOpcion)
+                            <form method="POST" action="{{ route('plataforma.empresas.entrar', $empresaOpcion) }}">@csrf
+                                <button class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-bold {{ $empresaGlobal->id === $empresaOpcion->id ? 'bg-indigo-50 text-indigo-800' : 'hover:bg-slate-50' }}">
+                                    <span class="truncate">{{ $empresaOpcion->nombre_comercial ?: $empresaOpcion->razon_social }}</span>
+                                    @if($empresaGlobal->id === $empresaOpcion->id)<span>✓</span>@endif
+                                </button>
+                            </form>
+                        @endforeach
                     </div>
                 </div>
-
-                {{-- Notificaciones --}}
-                <button class="relative p-3 text-gray-500 hover:text-blue-600 hover:bg-blue-50 rounded-2xl transition-all">
-                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0"></path>
-                    </svg>
-                    <span class="absolute top-2.5 right-2.5 w-2.5 h-2.5 bg-red-500 rounded-full"></span>
-                </button>
-
-                {{-- Dropdown de usuario --}}
-                <div class="hidden sm:flex sm:items-center">
-                    <x-dropdown align="right" width="56">
-                        <x-slot name="trigger">
-                            <button class="flex items-center space-x-3 px-3 py-2.5 border border-transparent text-sm leading-4 font-medium rounded-2xl text-gray-700 hover:text-gray-900 hover:bg-gray-50 focus:outline-none transition-all">
-                                <div class="w-11 h-11 rounded-2xl bg-gradient-to-r from-blue-500 to-cyan-400 flex items-center justify-center shadow-lg shadow-blue-200">
-                                    <span class="text-base font-bold text-white">{{ strtoupper(substr(Auth::user()->name, 0, 1)) }}</span>
-                                </div>
-                                <div class="text-left hidden md:block">
-                                    <p class="text-sm font-bold text-gray-800">{{ Auth::user()->name }}</p>
-                                    <p class="text-xs text-gray-500">Administrador</p>
-                                </div>
-                                <svg class="w-4 h-4 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.5 8.25l-7.5 7.5-7.5-7.5"></path>
-                                </svg>
-                            </button>
-                        </x-slot>
-
-                        <x-slot name="content">
-                            <div class="py-3">
-                                {{-- Perfil --}}
-                                <x-dropdown-link :href="route('profile.edit')" class="flex items-center space-x-3 px-5 py-3.5 text-sm text-gray-700 hover:bg-gray-50">
-                                    <div class="w-9 h-9 rounded-xl bg-blue-100 flex items-center justify-center">
-                                        <svg class="w-5 h-5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"></path>
-                                        </svg>
-                                    </div>
-                                    <span class="font-medium">{{ __('Perfil') }}</span>
-                                </x-dropdown-link>
-
-                                {{-- Configuración --}}
-                                <x-dropdown-link href="#" class="flex items-center space-x-3 px-5 py-3.5 text-sm text-gray-700 hover:bg-gray-50">
-                                    <div class="w-9 h-9 rounded-xl bg-gray-100 flex items-center justify-center">
-                                        <svg class="w-5 h-5 text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path>
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path>
-                                        </svg>
-                                    </div>
-                                    <span class="font-medium">Configuración</span>
-                                </x-dropdown-link>
-                            </div>
-
-                            {{-- Separador --}}
-                            <div class="border-t border-gray-100 my-1"></div>
-
-                            {{-- Cerrar sesión --}}
-                            <form method="POST" action="{{ route('logout') }}">
-                                @csrf
-                                <x-dropdown-link :href="route('logout')"
-                                                 onclick="event.preventDefault(); this.closest('form').submit();"
-                                                 class="flex items-center space-x-3 px-5 py-3.5 text-sm text-red-600 hover:bg-red-50">
-                                    <div class="w-9 h-9 rounded-xl bg-red-100 flex items-center justify-center">
-                                        <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.75 9V5.25A2.25 2.25 0 0013.5 3h-6a2.25 2.25 0 00-2.25 2.25v13.5A2.25 2.25 0 007.5 21h6a2.25 2.25 0 002.25-2.25V15M12 9l-3 3m0 0l3 3m-3-3h12.75"></path>
-                                        </svg>
-                                    </div>
-                                    <span class="font-medium">{{ __('Cerrar Sesión') }}</span>
-                                </x-dropdown-link>
-                            </form>
-                        </x-slot>
-                    </x-dropdown>
-                </div>
-
-                {{-- Menú hamburguesa para móviles --}}
-                <div class="-me-2 flex items-center sm:hidden">
-                    <button @click="open = ! open" class="inline-flex items-center justify-center p-2 rounded-xl text-gray-500 hover:text-gray-700 hover:bg-gray-100 focus:outline-none transition-all">
-                        <svg class="h-6 w-6" stroke="currentColor" fill="none" viewBox="0 0 24 24">
-                            <path :class="{'hidden': open, 'inline-flex': ! open }" class="inline-flex" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                            <path :class="{'hidden': ! open, 'inline-flex': open }" class="hidden" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    {{-- Menú responsive para móviles --}}
-    <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden">
-        <div class="pt-2 pb-3 space-y-1">
-            <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')">
-                {{ __('Dashboard') }}
-            </x-responsive-nav-link>
-        </div>
-
-        <div class="pt-4 pb-1 border-t border-gray-200">
-            <div class="px-4">
-                <div class="font-medium text-base text-gray-800">{{ Auth::user()->name }}</div>
-                <div class="font-medium text-sm text-gray-500">{{ Auth::user()->email }}</div>
-            </div>
-
-            <div class="mt-3 space-y-1">
-                <x-responsive-nav-link :href="route('profile.edit')">
-                    {{ __('Profile') }}
-                </x-responsive-nav-link>
-
-                <form method="POST" action="{{ route('logout') }}">
-                    @csrf
-                    <x-responsive-nav-link :href="route('logout')"
-                                           onclick="event.preventDefault(); this.closest('form').submit();">
-                        {{ __('Log Out') }}
-                    </x-responsive-nav-link>
+                <form method="POST" action="{{ route('plataforma.contexto.salir') }}">@csrf @method('DELETE')
+                    <button class="rounded-lg px-2.5 py-1 font-bold text-indigo-100 hover:bg-white/15">Volver a plataforma</button>
                 </form>
             </div>
         </div>
+    @endif
+    <div class="flex h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div class="flex min-w-0 items-center gap-3">
+            <button @click="sidebarOpen = true" class="rounded-xl border border-slate-200 p-2.5 text-slate-600 shadow-sm hover:bg-slate-50 lg:hidden" aria-label="Abrir menú">
+                <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+            </button>
+            <div class="min-w-0">
+                <p class="truncate text-sm font-semibold text-slate-900">{{ $section }}</p>
+                <p class="hidden truncate text-xs text-slate-500 sm:block">
+                    @if($sedeOperativaGlobal)
+                        Sede operativa: <strong class="text-slate-700">{{ $sedeOperativaGlobal->nombre }}</strong>
+                    @else
+                        Sede operativa pendiente
+                    @endif
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            @if($puedeCambiarSedeOperativaGlobal && $sedesOperativasGlobal->isNotEmpty())
+                <div class="relative" x-data="{ abierto: false }" @click.outside="abierto=false">
+                    <button type="button" @click="abierto=!abierto" class="inline-flex max-w-36 items-center gap-2 rounded-xl border border-sky-200 bg-sky-50 px-3 py-2 text-xs font-black text-sky-800 sm:max-w-64">
+                        <span class="h-2 w-2 shrink-0 rounded-full bg-sky-500"></span><span class="truncate">{{ $sedeOperativaGlobal?->nombre ?? 'Seleccionar sede' }}</span><span>⌄</span>
+                    </button>
+                    <div x-cloak x-show="abierto" x-transition class="absolute right-0 z-50 mt-2 w-72 overflow-hidden rounded-2xl border border-slate-200 bg-white p-2 shadow-xl">
+                        <p class="px-3 py-2 text-[10px] font-black uppercase tracking-wider text-slate-400">Cambiar contexto operativo</p>
+                        @foreach($sedesOperativasGlobal as $sedeContexto)
+                            <form method="POST" action="{{ route('contexto.sede.update') }}">@csrf @method('PATCH')<input type="hidden" name="sede_id" value="{{ $sedeContexto->id }}"><button class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-bold {{ $sedeOperativaGlobal?->id === $sedeContexto->id ? 'bg-sky-50 text-sky-800' : 'text-slate-600 hover:bg-slate-50' }}"><span class="truncate">{{ $sedeContexto->nombre }}</span>@if($sedeOperativaGlobal?->id === $sedeContexto->id)<span>✓</span>@endif</button></form>
+                        @endforeach
+                        <form method="POST" action="{{ route('contexto.sede.destroy') }}" class="mt-1 border-t border-slate-100 pt-1">@csrf @method('DELETE')<button class="w-full rounded-xl px-3 py-2 text-left text-xs font-bold text-slate-500 hover:bg-slate-50">Restablecer sede habitual</button></form>
+                    </div>
+                </div>
+            @else
+                <span class="hidden items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold md:inline-flex {{ $sedeOperativaGlobal ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700' }}"><span class="h-2 w-2 rounded-full {{ $sedeOperativaGlobal ? 'bg-emerald-500' : 'bg-amber-500' }}"></span>{{ $sedeOperativaGlobal?->nombre ?? 'Sin sede activa' }}</span>
+            @endif
+            <x-dropdown align="right" width="56">
+                <x-slot name="trigger">
+                    <button class="flex items-center gap-2 rounded-xl p-1.5 pr-2 text-left transition hover:bg-slate-100" aria-label="Abrir menú de usuario">
+                        <span class="flex h-9 w-9 items-center justify-center rounded-full bg-menu text-sm font-bold text-white">{{ strtoupper(substr(Auth::user()->usuario ?? Auth::user()->name ?? 'U', 0, 1)) }}</span>
+                        <span class="hidden max-w-32 truncate text-sm font-semibold text-slate-700 sm:block">{{ Auth::user()->usuario ?? Auth::user()->name }}</span>
+                        <svg class="hidden h-4 w-4 text-slate-400 sm:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-width="2" d="m6 9 6 6 6-6"/></svg>
+                    </button>
+                </x-slot>
+                <x-slot name="content">
+                    <div class="border-b border-slate-100 px-4 py-3">
+                        <p class="truncate text-sm font-semibold text-slate-900">{{ Auth::user()->usuario ?? Auth::user()->name }}</p>
+                        <p class="truncate text-xs text-slate-500">{{ Auth::user()->email }}</p>
+                    </div>
+                    <x-dropdown-link :href="route('profile.edit')">Mi perfil</x-dropdown-link>
+                    <form method="POST" action="{{ route('logout') }}">
+                        @csrf
+                        <x-dropdown-link :href="route('logout')" onclick="event.preventDefault(); this.closest('form').submit();">Cerrar sesión</x-dropdown-link>
+                    </form>
+                </x-slot>
+            </x-dropdown>
+        </div>
     </div>
-</nav>
+</header>

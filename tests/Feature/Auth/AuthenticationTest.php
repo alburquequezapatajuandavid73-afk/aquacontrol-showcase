@@ -2,6 +2,19 @@
 
 use App\Models\User;
 
+test('public home redirects guests to the login screen', function () {
+    $this->get('/')
+        ->assertRedirect(route('login'));
+});
+
+test('public home redirects authenticated users to the dashboard', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)
+        ->get('/')
+        ->assertRedirect(route('dashboard'));
+});
+
 test('login screen can be rendered', function () {
     $response = $this->get('/login');
 
@@ -18,6 +31,7 @@ test('users can authenticate using the login screen', function () {
 
     $this->assertAuthenticated();
     $response->assertRedirect(route('dashboard', absolute: false));
+    expect($user->refresh()->ultimo_acceso_at)->not->toBeNull();
 });
 
 test('users can not authenticate with invalid password', function () {

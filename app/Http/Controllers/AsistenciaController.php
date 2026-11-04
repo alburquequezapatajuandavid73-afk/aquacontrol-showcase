@@ -4,17 +4,20 @@ namespace App\Http\Controllers;
 
 use App\Models\Asistencia;
 use Illuminate\Http\Request;
+use App\Models\Actividad;
+use App\Models\User;
 
 class AsistenciaController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
-    {
-        //
-    }
+    public function index(Request $request)
+{
+    return view('asistencias.index');
+}
 
+public function fichajeIndex()
+{
+    return view('asistencias.fichar');
+}
     /**
      * Show the form for creating a new resource.
      */

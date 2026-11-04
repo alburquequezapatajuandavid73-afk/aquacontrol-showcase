@@ -6,25 +6,37 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
-    /**
-     * Run the migrations.
-     */
     public function up(): void
     {
         Schema::create('clientes', function (Blueprint $table) {
             $table->id();
-            $table->string('nombres');
-            $table->string('email')->nullable();
-            $table->boolean('estado')->default(true);
+
+            // Datos de autenticación para la App Móvil
+            $table->string('email')->unique();
+            $table->string('password'); // ¡Nuevo! Requerido para iniciar sesión
+
+            // Datos de identificación
+            $table->enum('tipo_cliente', ['Persona', 'Empresa']);
+            $table->string('nombre'); // Nombre completo o Razón Social
+            $table->string('documento', 11)->unique(); // DNI (8) o RUC (11)
             $table->string('telefono')->nullable();
-            $table->string('direccion');
+
+            // CAMPOS LOGÍSTICOS Y DE FACTURACIÓN
+            $table->string('direccion')->nullable();
+            $table->text('referencia')->nullable(); // ¡Nuevo! Importante para el delivery
+
+            $table->enum('condicion_pago', ['Contado', 'Semanal', 'Mensual', 'Credito'])->default('Contado');
+            $table->enum('comprobante_predeterminado', ['Boleta', 'Factura'])->default('Boleta');
+
+            // CONTROL DE ACTIVO EN POSESIÓN
+            $table->integer('envases_en_poder')->default(0);
+
+            $table->text('observaciones')->nullable();
+            $table->boolean('estado')->default(true);
             $table->timestamps();
         });
     }
 
-    /**
-     * Reverse the migrations.
-     */
     public function down(): void
     {
         Schema::dropIfExists('clientes');

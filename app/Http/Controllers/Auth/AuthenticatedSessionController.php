@@ -27,6 +27,7 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
 
         $request->session()->regenerate();
+        $request->user()->forceFill(['ultimo_acceso_at' => now()])->save();
 
         return redirect()->intended(route('dashboard', absolute: false));
     }

@@ -19,9 +19,18 @@
 /public/hot
 /public/storage
 /storage/*.key
+/storage/app/firebase/*.json
+/app/firebase/*.json
 /storage/pail
 /vendor
 _ide_helper.php
 Homestead.json
 Homestead.yaml
 Thumbs.db
+
+# Artefactos locales y descargas que no forman parte del código
+/agentic-awesome-skills-main/
+/agentic-awesome-skills-main.zip
+/tmp/
+/output/
+/dist/

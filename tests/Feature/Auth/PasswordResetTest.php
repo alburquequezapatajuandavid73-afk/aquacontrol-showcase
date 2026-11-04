@@ -1,7 +1,7 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
+use App\Notifications\SecurePasswordResetLink;
 use Illuminate\Support\Facades\Notification;
 
 test('reset password link screen can be rendered', function () {
@@ -17,7 +17,17 @@ test('reset password link can be requested', function () {
 
     $this->post('/forgot-password', ['email' => $user->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class);
+    Notification::assertSentTo($user, SecurePasswordResetLink::class);
+});
+
+test('password reset request does not reveal whether an email exists', function () {
+    Notification::fake();
+
+    $this->post('/forgot-password', ['email' => 'inexistente@example.test'])
+        ->assertSessionHasNoErrors()
+        ->assertSessionHas('status', 'Si el correo pertenece a una cuenta, recibirás un enlace de recuperación.');
+
+    Notification::assertNothingSent();
 });
 
 test('reset password screen can be rendered', function () {
@@ -27,8 +37,9 @@ test('reset password screen can be rendered', function () {
 
     $this->post('/forgot-password', ['email' => $user->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) {
-        $response = $this->get('/reset-password/'.$notification->token);
+    Notification::assertSentTo($user, SecurePasswordResetLink::class, function ($notification) {
+        $token = (new ReflectionProperty($notification, 'token'))->getValue($notification);
+        $response = $this->get('/reset-password/'.$token);
 
         $response->assertStatus(200);
 
@@ -43,17 +54,23 @@ test('password can be reset with valid token', function () {
 
     $this->post('/forgot-password', ['email' => $user->email]);
 
-    Notification::assertSentTo($user, ResetPassword::class, function ($notification) use ($user) {
+    Notification::assertSentTo($user, SecurePasswordResetLink::class, function ($notification) use ($user) {
+        $token = (new ReflectionProperty($notification, 'token'))->getValue($notification);
         $response = $this->post('/reset-password', [
-            'token' => $notification->token,
+            'token' => $token,
             'email' => $user->email,
-            'password' => 'password',
-            'password_confirmation' => 'password',
+            'password' => 'NuevaClave123',
+            'password_confirmation' => 'NuevaClave123',
         ]);
 
         $response
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('login'));
+        $this->assertDatabaseHas('actividades', [
+            'tipo' => 'seguridad',
+            'titulo' => 'Contraseña web restablecida',
+            'user_id' => $user->id,
+        ]);
 
         return true;
     });

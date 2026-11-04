@@ -1,0 +1,15 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /pedido_tracking/{pedidoId} {
+      allow read: if request.auth != null
+                  && request.auth.token.cliente_id == resource.data.cliente_id;
+      allow create, update, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

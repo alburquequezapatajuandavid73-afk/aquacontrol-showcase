@@ -2,7 +2,21 @@
 
 namespace App\Providers;
 
+use App\Contracts\EmisorComprobanteElectronico;
+use App\Contracts\FirebaseAccessTokenProvider;
+use App\Models\Empresa;
+use App\Models\Inventario;
+use App\Models\Producto;
+use App\Models\Sede;
+use App\Models\User;
+use App\Services\Comprobantes\EmisorElectronicoNoConfigurado;
+use App\Services\GoogleServiceAccountTokenProvider;
+use App\Services\SedeOperativaService;
+use App\Support\EmpresaActual;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -11,7 +25,15 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        $this->app->singleton(EmpresaActual::class);
+        $this->app->singleton(
+            FirebaseAccessTokenProvider::class,
+            GoogleServiceAccountTokenProvider::class,
+        );
+        $this->app->bind(
+            EmisorComprobanteElectronico::class,
+            EmisorElectronicoNoConfigurado::class,
+        );
     }
 
     /**
@@ -19,6 +41,40 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        //
+        if ($this->app->isProduction() && str_starts_with((string) config('app.url'), 'https://')) {
+            URL::forceScheme('https');
+        }
+
+        Password::defaults(fn () => Password::min(10)->letters()->mixedCase()->numbers());
+
+        View::composer('layouts.*', function ($view): void {
+            $usuario = auth()->user();
+            $esPlataforma = $usuario instanceof User && $usuario->tieneAlcanceGlobal();
+            $view->with([
+                'esPersonalPlataforma' => $esPlataforma,
+                'empresasPlataformaGlobal' => $esPlataforma
+                    ? Empresa::query()->activas()->orderBy('razon_social')->get(['id', 'razon_social', 'nombre_comercial'])
+                    : collect(),
+                'sedeOperativaGlobal' => request()->attributes->get(SedeOperativaService::REQUEST_ATTRIBUTE),
+                'puedeCambiarSedeOperativaGlobal' => $usuario instanceof User && $usuario->tieneAlcanceGlobal(),
+                'sedesOperativasGlobal' => $usuario instanceof User && $usuario->tieneAlcanceGlobal()
+                    ? Sede::query()->activas()->orderByDesc('es_principal')->orderBy('nombre')->get(['id', 'nombre', 'es_principal'])
+                    : collect(),
+                'alertasStockCritico' => collect()
+                    ->merge(Inventario::query()
+                        ->where('activo', true)
+                        ->where('controla_stock', true)
+                        // Los fondos CONTROL_ENVASE son saldos técnicos por presentación.
+                        // La reposición se alerta desde el artículo ENVASE_NUEVO configurado.
+                        ->where('naturaleza', '!=', 'CONTROL_ENVASE')
+                        ->whereColumn('stock_actual', '<=', 'stock_minimo_alerta')
+                        ->get())
+                    ->merge(Producto::query()->where('estado', true)->whereColumn('stock', '<=', 'stock_minimo')->get()),
+            ]);
+        });
+        // Comparte los datos de la empresa en contexto con todas las vistas.
+        View::composer('*', function ($view): void {
+            $view->with('empresaGlobal', app(EmpresaActual::class)->modelo());
+        });
     }
 }

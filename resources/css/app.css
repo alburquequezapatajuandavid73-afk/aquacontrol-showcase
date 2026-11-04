@@ -1,129 +1,233 @@
-/* ========================================================================== 
-    AQUAFLOW PREMIUM SYSTEM STYLESheet (SaaS / ERP Futuristic Engine) 
-    ========================================================================== */ 
- 
- @import 'tailwindcss/base'; 
- @import 'tailwindcss/components'; 
- @import 'tailwindcss/utilities'; 
- 
- @layer base { 
-     html { 
-         scroll-behavior: smooth; 
-         -webkit-font-smoothing: antialiased; 
-         -moz-osx-font-smoothing: grayscale; 
-         text-rendering: optimizeLegibility; 
-         background-color: #f8fafc; 
-     } 
- 
-     /* Renderizado de tipografía ultra-fina estilo Stripe/Linear */ 
-     body { 
-         font-feature-settings: "cv02", "cv03", "cv04", "cv11"; 
-     } 
- } 
- 
- @layer components { 
-     /* 🌟 EFECTO GLASSMORPHISM AVANZADO (Estilo Vercel/Stripe) */ 
-     .glass-panel-premium { 
-         background: rgba(255, 255, 255, 0.75); 
-         backdrop-filter: blur(16px) saturate(180%); 
-         -webkit-backdrop-filter: blur(16px) saturate(180%); 
-         border: 1px solid rgba(226, 232, 240, 0.8); 
-     } 
- 
-     /* ⚡ GRADIENTES CON MOVIMIENTO INTERNO (Animación sutil de fondo) */ 
-     .bg-gradient-moving { 
-         background-size: 200% 200%; 
-         animation: premiumGradientMove 8s ease infinite; 
-     } 
- 
-     /* 📊 CONTENEDOR DE GRÁFICOS FUTURISTAS */ 
-     .chart-bar-glow { 
-         position: relative; 
-         overflow: hidden; 
-     } 
-     .chart-bar-glow::after { 
-         content: ''; 
-         position: absolute; 
-         top: 0; 
-         left: 0; 
-         right: 0; 
-         height: 15%; 
-         background: linear-gradient(to bottom, rgba(255, 255, 255, 0.4), transparent); 
-         border-top-left-radius: inherit; 
-         border-top-right-radius: inherit; 
-     } 
- } 
- 
- /* ========================================================================== 
-    ✨ MICRO-INTERACCIONES Y ANIMACIONES (Feedback Visual de Alto Nivel) 
-    ========================================================================== */ 
- 
- /* Animación de pulsación interna para estados activos o alertas de stock */ 
- @keyframes pulse-glow { 
-     0%, 100% { 
-         transform: scale(1); 
-         box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.4); 
-     } 
-     50% { 
-         transform: scale(1.03); 
-         box-shadow: 0 0 15px 4px rgba(6, 182, 212, 0.2); 
-     } 
- } 
- 
- .animate-pulse-glow { 
-     animation: pulse-glow 3s infinite ease-in-out; 
- } 
- 
- /* Movimiento orgánico para los fondos degradados */ 
- @keyframes premiumGradientMove { 
-     0% { background-position: 0% 50%; } 
-     50% { background-position: 100% 50%; } 
-     100% { background-position: 0% 50%; } 
- } 
- 
- /* ========================================================================== 
-    🎛️ CUSTOM SCROLLBARS (Para mantener la limpieza de Notion/Framer) 
-    ========================================================================== */ 
- .custom-scrollbar::-webkit-scrollbar { 
-     width: 6px; 
-     height: 6px; 
- } 
- 
- .custom-scrollbar::-webkit-scrollbar-track { 
-     background: transparent; 
- } 
- 
- .custom-scrollbar::-webkit-scrollbar-thumb { 
-     background: rgba(203, 213, 225, 1); 
-     border-radius: 99px; 
-     border: 1px solid transparent; 
-     background-clip: padding-box; 
- } 
- 
- .custom-scrollbar::-webkit-scrollbar-thumb:hover { 
-     background: rgba(148, 163, 184, 1); 
-     border-radius: 99px; 
- } 
- 
- /* ========================================================================== 
-    🛡️ SOPORTE DE AJUSTES TÉCNICOS DE CAPAS (Evita solapamientos) 
-    ========================================================================== */ 
- 
- /* Sombras de profundidad con dispersión ultra-suave estilo Linear */ 
- .shadow-premium-sm { 
-     box-shadow: 0 2px 8px -1px rgba(0, 0, 0, 0.02), 0 1px 3px -1px rgba(0, 0, 0, 0.01); 
- } 
- 
- .shadow-premium-md { 
-     box-shadow: 0 12px 26px -4px rgba(0, 0, 0, 0.04), 0 4px 12px -2px rgba(0, 0, 0, 0.02); 
- } 
- 
- .shadow-premium-lg { 
-     box-shadow: 0 32px 64px -12px rgba(15, 23, 42, 0.06), 0 16px 32px -4px rgba(15, 23, 42, 0.02); 
- } 
- 
- /* Ajuste específico para que las barras del gráfico crezcan fluidamente al cargar */ 
- .group:hover .rounded-t-2xl { 
-     filter: brightness(1.05); 
-     box-shadow: 0 10px 25px -5px rgba(59, 130, 246, 0.4); 
- }
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+/* Leaflet administra el tamaño y la posición de sus mosaicos. Estas reglas
+   impiden que el estilo responsivo global de Tailwind los redimensione. */
+[data-map-canvas],
+[data-territory-picker] {
+    position: relative;
+    overflow: hidden;
+}
+
+[data-map-canvas] .leaflet-tile,
+[data-map-canvas] .leaflet-marker-icon,
+[data-map-canvas] .leaflet-marker-shadow,
+[data-territory-picker] .leaflet-tile,
+[data-territory-picker] .leaflet-marker-icon,
+[data-territory-picker] .leaflet-marker-shadow {
+    max-width: none !important;
+    max-height: none !important;
+}
+
+@layer base {
+    /*
+     * Apariencia configurable (ver App\Services\AparienciaService). Estos son los valores
+     * originales de Tailwind; el layout solo sobrescribe los que cada capa personaliza.
+     */
+    :root {
+        --ac-primario-50: 240 249 255; --ac-primario-100: 224 242 254; --ac-primario-200: 186 230 253;
+        --ac-primario-300: 125 211 252; --ac-primario-400: 56 189 248; --ac-primario-500: 14 165 233;
+        --ac-primario-600: 2 132 199; --ac-primario-700: 3 105 161; --ac-primario-800: 7 89 133;
+        --ac-primario-900: 12 74 110; --ac-primario-950: 8 47 73;
+
+        --ac-acento-50: 236 254 255; --ac-acento-100: 207 250 254; --ac-acento-200: 165 243 252;
+        --ac-acento-300: 103 232 249; --ac-acento-400: 34 211 238; --ac-acento-500: 6 182 212;
+        --ac-acento-600: 8 145 178; --ac-acento-700: 14 116 144; --ac-acento-800: 21 94 117;
+        --ac-acento-900: 22 78 99; --ac-acento-950: 8 51 68;
+
+        --ac-neutro-50: 248 250 252; --ac-neutro-100: 241 245 249; --ac-neutro-200: 226 232 240;
+        --ac-neutro-300: 203 213 225; --ac-neutro-400: 148 163 184; --ac-neutro-500: 100 116 139;
+        --ac-neutro-600: 71 85 105; --ac-neutro-700: 51 65 85; --ac-neutro-800: 30 41 59;
+        --ac-neutro-900: 15 23 42; --ac-neutro-950: 2 6 23;
+
+        --ac-menu: 16 40 63;
+        --ac-fuente: 'Figtree';
+        --ac-superficie: 255 255 255;
+    }
+
+    /*
+     * Modo oscuro global: invierte la escala neutra (fondos, bordes y textos) y oscurece
+     * las superficies blancas. Las cabeceras oscuras (slate-900/950) conservan su tono.
+     */
+    :root[data-oscuro] {
+        color-scheme: dark;
+        --ac-neutro-50: 11 18 32; --ac-neutro-100: 17 26 46; --ac-neutro-200: 30 41 59;
+        --ac-neutro-300: 51 65 85; --ac-neutro-400: 100 116 139; --ac-neutro-500: 148 163 184;
+        --ac-neutro-600: 168 180 198; --ac-neutro-700: 203 213 225; --ac-neutro-800: 226 232 240;
+        --ac-neutro-900: 241 245 249; --ac-neutro-950: 248 250 252;
+        --ac-superficie: 19 28 46;
+        --aqua-ink: #e2e8f0;
+        --aqua-canvas: #0b1220;
+    }
+
+    :root {
+        color-scheme: light;
+        --aqua-ink: #12253f;
+        --aqua-muted: #64748b;
+        --aqua-line: #dbe5ee;
+        --aqua-brand: #087ea4;
+        --aqua-brand-dark: #075f7d;
+        --aqua-soft: #e9f7fb;
+        --aqua-canvas: #f4f7fa;
+    }
+
+    [x-cloak] { display: none !important; }
+
+    html {
+        scroll-behavior: smooth;
+        background: var(--aqua-canvas);
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+    }
+
+    body {
+        color: var(--aqua-ink);
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    }
+
+    ::selection { background: #bae6fd; color: #0c4a6e; }
+
+    :focus-visible {
+        outline: 3px solid rgba(14, 165, 233, .28);
+        outline-offset: 2px;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+        border-color: rgb(var(--ac-neutro-300));
+        border-radius: .75rem;
+        background-color: rgb(var(--ac-superficie));
+        color: rgb(var(--ac-neutro-800));
+        font-size: .875rem;
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+
+    input:not([type="checkbox"]):not([type="radio"]):focus,
+    select:focus,
+    textarea:focus {
+        border-color: #0ea5e9;
+        box-shadow: 0 0 0 3px rgba(14, 165, 233, .12);
+        outline: none;
+    }
+
+    table { font-variant-numeric: tabular-nums; }
+}
+
+@layer components {
+    .app-shell { @apply min-h-screen bg-slate-50; }
+    .app-main { @apply min-w-0 flex-1 lg:pl-64; }
+    .page-container { @apply mx-auto w-full max-w-[1600px] px-4 py-5 sm:px-6 sm:py-7 lg:px-8; }
+
+    .surface {
+        @apply rounded-2xl border border-slate-200 bg-white;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, .035), 0 8px 24px rgba(15, 23, 42, .035);
+    }
+
+    .surface-header { @apply flex flex-col gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between; }
+    .page-title { @apply text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl; }
+    .page-kicker { @apply mb-1 text-xs font-bold uppercase tracking-[.16em] text-sky-700; }
+    .page-subtitle { @apply mt-1 text-sm leading-6 text-slate-500; }
+
+    .btn-primary { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-sky-800 focus:outline-none focus:ring-4 focus:ring-sky-100 disabled:cursor-not-allowed disabled:opacity-50; }
+    .btn-secondary { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 focus:outline-none focus:ring-4 focus:ring-slate-100; }
+    .btn-danger { @apply inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-rose-700 focus:outline-none focus:ring-4 focus:ring-rose-100; }
+
+    .field-label { @apply mb-1.5 block text-sm font-semibold text-slate-700; }
+    .field-help { @apply mt-1.5 text-xs leading-5 text-slate-500; }
+    .field-error { @apply mt-1.5 text-xs font-medium text-rose-600; }
+
+    .data-table { @apply min-w-full divide-y divide-slate-200 text-sm; }
+    .data-table thead { @apply bg-slate-50; }
+    .data-table th { @apply px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500; }
+    .data-table td { @apply px-4 py-3.5 text-slate-700; }
+    .data-table tbody { @apply divide-y divide-slate-100 bg-white; }
+    .data-table tbody tr { @apply transition-colors hover:bg-sky-50/40; }
+
+    .status-pill { @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold; }
+    .status-success { @apply border-emerald-200 bg-emerald-50 text-emerald-700; }
+    .status-warning { @apply border-amber-200 bg-amber-50 text-amber-700; }
+    .status-danger { @apply border-rose-200 bg-rose-50 text-rose-700; }
+    .status-info { @apply border-sky-200 bg-sky-50 text-sky-700; }
+    .status-neutral { @apply border-slate-200 bg-slate-50 text-slate-600; }
+
+    .metric-card { @apply surface relative overflow-hidden p-5; }
+    .metric-label { @apply text-sm font-medium text-slate-500; }
+    .metric-value { @apply mt-2 text-2xl font-bold tracking-tight text-slate-900; }
+    .metric-icon { @apply flex h-10 w-10 items-center justify-center rounded-xl bg-sky-50 text-sky-700; }
+
+    .shadow-premium-sm { box-shadow: 0 1px 2px rgba(15, 23, 42, .05); }
+    .shadow-premium-md,
+    .shadow-premium-lg { box-shadow: 0 8px 24px rgba(15, 23, 42, .06); }
+    .glass-panel-premium { @apply border border-slate-200 bg-white/95; backdrop-filter: blur(12px); }
+}
+
+.custom-scrollbar,
+.CustomScrollbar { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
+.custom-scrollbar::-webkit-scrollbar,
+.CustomScrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+.custom-scrollbar::-webkit-scrollbar-track,
+.CustomScrollbar::-webkit-scrollbar-track { background: transparent; }
+.custom-scrollbar::-webkit-scrollbar-thumb,
+.CustomScrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+
+/* Capa de armonización para módulos heredados. Mantiene su lógica y reduce el ruido visual. */
+#contenido-principal > div { margin-top: 0; margin-bottom: 0; }
+#contenido-principal .bg-gradient-to-br.from-white,
+#contenido-principal .bg-gradient-to-r.from-white { background-color: #fff; background-image: none; }
+#contenido-principal .shadow-xl,
+#contenido-principal .shadow-2xl { box-shadow: 0 8px 24px rgba(15, 23, 42, .07); }
+#contenido-principal .rounded-\[2\.5rem\],
+#contenido-principal .rounded-\[3rem\] { border-radius: 1rem; }
+#contenido-principal .text-\[9px\],
+#contenido-principal .text-\[10px\] { font-size: .75rem; line-height: 1rem; }
+#contenido-principal table thead { background-color: #f8fafc; }
+#contenido-principal table th { color: #64748b; font-weight: 700; letter-spacing: .06em; }
+#contenido-principal table tbody tr { transition: background-color .15s ease; }
+#contenido-principal table tbody tr:hover { background-color: rgba(240, 249, 255, .55); }
+
+/* ---- Apariencia: modo oscuro ---- */
+:root[data-oscuro] .bg-white { background-color: rgb(var(--ac-superficie) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-white\/95 { background-color: rgb(var(--ac-superficie) / .95); }
+:root[data-oscuro] .bg-white\/90 { background-color: rgb(var(--ac-superficie) / .9); }
+:root[data-oscuro] .border-white { border-color: rgb(var(--ac-neutro-200)); }
+:root[data-oscuro] #contenido-principal .bg-gradient-to-br.from-white,
+:root[data-oscuro] #contenido-principal .bg-gradient-to-r.from-white { background-color: rgb(var(--ac-superficie)); }
+:root[data-oscuro] #contenido-principal table thead { background-color: rgb(17 26 46); }
+:root[data-oscuro] #contenido-principal table tbody tr:hover { background-color: rgb(var(--ac-neutro-100) / .6); }
+
+/* Las zonas que ya son oscuras (menú, cabeceras slate-900/950) conservan la escala clara de textos. */
+:root[data-oscuro] .bg-menu,
+:root[data-oscuro] .bg-slate-800,
+:root[data-oscuro] .bg-slate-900,
+:root[data-oscuro] .bg-slate-950 {
+    --ac-neutro-50: 248 250 252; --ac-neutro-100: 241 245 249; --ac-neutro-200: 226 232 240;
+    --ac-neutro-300: 203 213 225; --ac-neutro-400: 148 163 184; --ac-neutro-500: 100 116 139;
+    --ac-neutro-600: 71 85 105; --ac-neutro-700: 51 65 85; --ac-neutro-800: 30 41 59;
+    --ac-neutro-900: 15 23 42; --ac-neutro-950: 2 6 23;
+}
+
+/* ---- Apariencia: estilo de bordes ---- */
+:root[data-bordes="suave"] .rounded-lg { border-radius: .25rem !important; }
+:root[data-bordes="suave"] .rounded-xl { border-radius: .375rem !important; }
+:root[data-bordes="suave"] .rounded-2xl,
+:root[data-bordes="suave"] .surface { border-radius: .5rem !important; }
+:root[data-bordes="suave"] .rounded-3xl,
+:root[data-bordes="suave"] .rounded-\[2rem\],
+:root[data-bordes="suave"] .rounded-\[2\.5rem\],
+:root[data-bordes="suave"] .rounded-\[3rem\] { border-radius: .625rem !important; }
+:root[data-bordes="suave"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { border-radius: .375rem; }
+
+:root[data-bordes="recto"] :is(.rounded, .rounded-md, .rounded-lg, .rounded-xl, .rounded-2xl, .rounded-3xl, .surface,
+    .rounded-\[2rem\], .rounded-\[2\.5rem\], .rounded-\[3rem\]) { border-radius: .125rem !important; }
+:root[data-bordes="recto"] :is(input:not([type="checkbox"]):not([type="radio"]), select, textarea) { border-radius: .125rem; }
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        scroll-behavior: auto !important;
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important;
+    }
+}
