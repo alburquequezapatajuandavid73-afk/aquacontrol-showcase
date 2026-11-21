@@ -25,10 +25,23 @@ final class SedeOperativaController extends Controller
         $data = $request->validate([
             'sede_id' => ['required', 'integer', Rule::exists('sedes', 'id')->where('activo', true)],
         ]);
-        $sede = Sede::query()->activas()->findOrFail($data['sede_id']);
+        $sede = Sede::query()->activas()->find($data['sede_id']);
+
+        if (! $sede) {
+            // La sede existe en la base pero no en la empresa del actor.
+            abort(403, 'No tiene autorización para operar en esta sede.');
+        }
+
         $this->sedes->seleccionar($request, $usuario, $sede);
 
-        Actividad::registrar('Usuario', 'Sede operativa seleccionada', "{$usuario->usuario} cambió el contexto de su sesión a {$sede->nombre}.");
+        Actividad::registrar(
+            'Usuario',
+            'Sede operativa seleccionada',
+            "{$usuario->usuario} cambió el contexto de su sesión a {$sede->nombre}.",
+            sedeId: (int) $sede->getKey(),
+            sujetoType: User::class,
+            sujetoId: (int) $usuario->getKey(),
+        );
 
         return back()->with('success', "Ahora estás operando en {$sede->nombre}.");
     }
@@ -40,7 +53,14 @@ final class SedeOperativaController extends Controller
         $sede = $this->sedes->restablecer($request, $usuario);
         $nombre = $sede?->nombre ?? 'la sede habitual pendiente de configurar';
 
-        Actividad::registrar('Usuario', 'Sede operativa restablecida', "{$usuario->usuario} restableció el contexto de su sesión a {$nombre}.");
+        Actividad::registrar(
+            'Usuario',
+            'Sede operativa restablecida',
+            "{$usuario->usuario} restableció el contexto de su sesión a {$nombre}.",
+            sedeId: $sede?->getKey() !== null ? (int) $sede->getKey() : null,
+            sujetoType: User::class,
+            sujetoId: (int) $usuario->getKey(),
+        );
 
         return back()->with('success', "Sede operativa restablecida a {$nombre}.");
     }

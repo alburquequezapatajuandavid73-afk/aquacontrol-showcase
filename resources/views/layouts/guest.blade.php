@@ -28,7 +28,7 @@
                         <svg class="h-7 w-7" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2S5.1 9.4 5.1 14.4a6.9 6.9 0 0 0 13.8 0C18.9 9.4 12 2.2 12 2.2Zm0 16.4a4.2 4.2 0 0 1-4.18-3.8c1.1.73 2.42 1.15 3.84 1.15 1.7 0 3.27-.61 4.49-1.63v.08A4.2 4.2 0 0 1 12 18.6Z"/></svg>
                     @endif
                 </span>
-                <span><strong class="block text-lg">{{ $nombreEmpresa }}</strong><span class="text-xs uppercase tracking-[.18em] text-cyan-300">Gestión de planta</span></span>
+                <span><strong class="block text-lg"> AquaControl </strong><span class="text-xs uppercase tracking-[.18em] text-cyan-300">Gestión de planta</span></span>
             </a>
 
             <div class="relative max-w-xl">
@@ -50,7 +50,7 @@
                             <svg class="h-6 w-6" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.2S5.1 9.4 5.1 14.4a6.9 6.9 0 0 0 13.8 0C18.9 9.4 12 2.2 12 2.2Z"/></svg>
                         @endif
                     </span>
-                    <strong class="text-lg text-slate-900">{{ $nombreEmpresa }}</strong>
+                    <strong class="text-lg text-slate-900">AquaControl</strong>
                 </div>
                 {{ $slot }}
             </div>

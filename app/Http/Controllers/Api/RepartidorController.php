@@ -184,10 +184,13 @@ final class RepartidorController extends Controller
     public function incidencia(Request $request, int $pedido): JsonResponse
     {
         $data = $request->validate([
-            'tipo' => ['required', Rule::in([IncidenciaReparto::BIDON_ROTO, IncidenciaReparto::FUGA, IncidenciaReparto::CLIENTE_AUSENTE])],
+            'tipo' => ['required', Rule::in(IncidenciaReparto::TIPOS)],
             'pedido_detalle_id' => ['nullable', 'integer', 'exists:pedido_detalles,id'],
             'cantidad' => ['nullable', 'integer', 'min:0'],
-            'observacion' => ['nullable', 'string', 'max:1000'],
+            'observacion' => [
+                'nullable', 'string', 'max:1000', 'min:5',
+                Rule::requiredIf(fn (): bool => $request->input('tipo') === IncidenciaReparto::OTRA),
+            ],
         ]);
         $incidencia = $this->delivery->registrarIncidencia($pedido, (int) $request->user()->getKey(), $data);
 

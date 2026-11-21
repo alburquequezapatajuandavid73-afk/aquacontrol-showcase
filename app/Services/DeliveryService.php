@@ -191,6 +191,11 @@ final class DeliveryService
                     ? "Lote #{$lote->id} con {$pedidos->count()} pedido(s) asignado al repartidor #{$repartidor->id}"
                     : "Lote #{$lote->id}: {$pedidos->count()} pedido(s) agregados; total {$unidadesLote} unidades",
                 $actorId,
+                $repartidor->sede_id !== null ? (int) $repartidor->sede_id : null,
+                RepartoLote::class,
+                (int) $lote->id,
+                null,
+                ['pedidos' => $pedidos->count(), 'unidades' => $unidadesLote, 'repartidor_id' => (int) $repartidor->id],
             );
 
             $this->ultimaAsignacion = [
@@ -253,7 +258,19 @@ final class DeliveryService
             }
             $lote->update(['estado' => RepartoLote::EN_RUTA, 'iniciado_at' => now()]);
 
-            Actividad::registrar('delivery', 'Ruta iniciada', "Lote #{$lote->id} salió a ruta", $actorId);
+            Actividad::registrar(
+                'delivery',
+                'Ruta iniciada',
+                "Lote #{$lote->id} salió a ruta",
+                $actorId,
+                $lote->entregas->first()?->pedido?->sede_id !== null
+                    ? (int) $lote->entregas->first()->pedido->sede_id
+                    : null,
+                RepartoLote::class,
+                (int) $lote->id,
+                ['estado' => RepartoLote::ASIGNADO],
+                ['estado' => RepartoLote::EN_RUTA],
+            );
 
             return $lote->refresh()->load('entregas.pedido');
         }, 3);
@@ -271,10 +288,18 @@ final class DeliveryService
                 throw ValidationException::withMessages(['pedido' => 'Solo puedes reportar incidencias de una entrega propia en ruta.']);
             }
 
-            $tipo = $datos['tipo'];
+            $tipo = (string) ($datos['tipo'] ?? '');
+            if (! in_array($tipo, IncidenciaReparto::TIPOS, true)) {
+                throw ValidationException::withMessages(['tipo' => 'El motivo de la incidencia no es válido.']);
+            }
+            $observacion = trim((string) ($datos['observacion'] ?? ''));
+            if ($tipo === IncidenciaReparto::OTRA && mb_strlen($observacion) < 5) {
+                throw ValidationException::withMessages(['observacion' => 'Describe la incidencia con al menos 5 caracteres.']);
+            }
+
             $detalle = null;
             $cantidad = (int) ($datos['cantidad'] ?? 0);
-            if ($tipo !== IncidenciaReparto::CLIENTE_AUSENTE) {
+            if (IncidenciaReparto::requiereDetalle($tipo)) {
                 $detalle = $entrega->pedido->detalles->firstWhere('id', (int) ($datos['pedido_detalle_id'] ?? 0));
                 if (! $detalle || $cantidad < 1 || $cantidad > (int) $detalle->cantidad) {
                     throw ValidationException::withMessages(['cantidad' => 'La cantidad afectada debe pertenecer a una línea del pedido y no excederla.']);
@@ -287,9 +312,9 @@ final class DeliveryService
                 'pedido_detalle_id' => $detalle?->id,
                 'tipo' => $tipo,
                 'cantidad' => $cantidad,
-                'observacion' => $datos['observacion'] ?? null,
+                'observacion' => $observacion !== '' ? $observacion : null,
                 'estado' => 'procesada',
-                'afecta_inventario' => $tipo !== IncidenciaReparto::CLIENTE_AUSENTE,
+                'afecta_inventario' => $detalle !== null,
                 'procesada_at' => now(),
             ]);
 
@@ -301,7 +326,7 @@ final class DeliveryService
             // las unidades rotas o con fuga permanecen como pérdida registrada, sin doble egreso.
             foreach ($entrega->pedido->detalles as $linea) {
                 $afectadas = $detalle && $linea->id === $detalle->id ? $cantidad : 0;
-                $retornadas = $tipo === IncidenciaReparto::CLIENTE_AUSENTE
+                $retornadas = in_array($tipo, IncidenciaReparto::TIPOS_SIN_DETALLE, true)
                     ? (int) $linea->cantidad
                     : max(0, (int) $linea->cantidad - $afectadas);
                 if ($retornadas > 0) {
@@ -376,7 +401,17 @@ final class DeliveryService
             $this->tracking->registrar($entrega->pedido->refresh(), self::REPROGRAMACION_PENDIENTE, $mensajeCliente);
             $this->finalizarLoteSiCorresponde((int) $entrega->reparto_lote_id);
 
-            Actividad::registrar('delivery', 'Incidencia de reparto', "Pedido {$entrega->pedido->codigo_comprobante}: {$tipo}", $actorId);
+            Actividad::registrar(
+                'delivery',
+                'Incidencia de reparto',
+                "Pedido {$entrega->pedido->codigo_comprobante}: {$tipo}",
+                $actorId,
+                $entrega->pedido->sede_id !== null ? (int) $entrega->pedido->sede_id : null,
+                IncidenciaReparto::class,
+                (int) $incidencia->id,
+                null,
+                ['tipo' => $tipo, 'cantidad' => $datos['cantidad'] ?? null, 'pedido_id' => (int) $entrega->pedido->id],
+            );
 
             return $incidencia->load('detalle.producto');
         }, 3);
@@ -443,6 +478,11 @@ final class DeliveryService
             'Pedido avanzado',
             "{$pedido->codigo_comprobante}: {$estadoAnterior} → {$estadoDestino}; responsable #{$actorId}",
             $actorId,
+            $pedido->sede_id !== null ? (int) $pedido->sede_id : null,
+            Pedido::class,
+            (int) $pedido->id,
+            ['estado_entrega' => $estadoAnterior],
+            ['estado_entrega' => $estadoDestino],
         );
 
         return [
@@ -561,6 +601,8 @@ final class DeliveryService
             IncidenciaReparto::BIDON_ROTO => "Se reportó la rotura de {$cantidad} unidad(es) de {$producto}. Prepararemos la reposición del pedido completo sin costo adicional.",
             IncidenciaReparto::FUGA => "Se reportó una fuga en {$cantidad} unidad(es) de {$producto}. Prepararemos la reposición del pedido completo sin costo adicional.",
             IncidenciaReparto::CLIENTE_AUSENTE => 'No pudimos completar la entrega porque no encontramos al cliente. Coordinaremos un nuevo intento con el mismo pedido.',
+            IncidenciaReparto::CLIENTE_REFUSO => 'El cliente rechazó el pedido en la puerta. El pedido completo regresa a planta y coordinaremos una nueva entrega o su devolución.',
+            IncidenciaReparto::OTRA => 'Se reportó una incidencia durante la entrega. El pedido será revisado y reprogramado sin costo adicional.',
             default => 'La entrega presentó una incidencia y será reprogramada sin costo adicional.',
         };
     }

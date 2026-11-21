@@ -83,6 +83,16 @@ final class SystemPermissionCatalog
                     ],
                 ],
             ],
+            'Alcance operativo' => [
+                'description' => 'Delimita la consulta y la operación a la sucursal asignada al usuario.',
+                'permissions' => [
+                    'alcance sucursal' => [
+                        'label' => 'Operar solo en su sucursal',
+                        'description' => 'Restringe datos y acciones a la sucursal del usuario. El SuperAdmin y el Administrador de empresa conservan la visión completa.',
+                        'active' => true,
+                    ],
+                ],
+            ],
             'Acciones sensibles' => [
                 'description' => 'Facultades adicionales dentro de un módulo ya autorizado.',
                 'permissions' => [

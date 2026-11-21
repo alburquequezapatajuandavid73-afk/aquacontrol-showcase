@@ -1,58 +1,104 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# AquaControl PTAP — Sistema de Gestión Integral
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+ERP web para una planta embotelladora de agua: comercial, reparto, abastecimiento, inventario, producción, tarifas, usuarios y auditoría, con modelo **multiempresa** y **multisede**.
 
-## About Laravel
+- **Framework:** Laravel 13 · PHP 8.3+
+- **Frontend:** Blade + Alpine.js + Tailwind CSS + Vite
+- **Base de datos:** MySQL (operación) · SQLite `:memory:` (pruebas)
+- **App móvil:** Flutter (repositorio externo) consumiendo la API Laravel
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+> Documentación funcional completa: [PROJECT_PLAN.md](./PROJECT_PLAN.md)  
+> Historial de cambios: [CHANGELOG.md](./CHANGELOG.md)
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
-
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
-
-## Learning Laravel
-
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
-
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
-
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
-
-## Agentic Development
-
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+## Puesta en marcha
 
 ```bash
-composer require laravel/boost --dev
+# 1. Dependencias y entorno
+composer install
+copy .env.example .env        # Linux/macOS: cp .env.example .env
+php artisan key:generate
 
-php artisan boost:install
+# 2. Base de datos y datos de demostración
+php artisan migrate:fresh --seed
+
+# 3. Frontend
+npm install
+npm run build                 # o `npm run dev` en desarrollo
+
+# 4. Servidor
+php artisan serve
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+Atajo equivalente: `composer run setup` y luego `composer run dev` (servidor, cola, scheduler y Vite en paralelo).
 
-## Contributing
+### Credenciales de demostración
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+| Perfil | Correo | Contraseña |
+|---|---|---|
+| SuperAdmin de plataforma | `Superadmin@admin.com` | `12345678` |
+| SuperAdmin secundario | `superadmin2@aquacontrol.local` | `SuperAdmin2026!` |
+| Administrador de empresa | `admin.empresa@aquacontrol.local` | `Empresa2026!` |
+| Administrador de sucursal | `admin.sucursal@aquacontrol.local` | `Sucursal2026!` |
+| Jefe de Planta | `jefe.planta@aquacontrol.local` | `Planta2026!` |
+| Almacenero | `almacen@aquacontrol.local` | `Planta2026!` |
+| Cajero/Vendedor | `caja@aquacontrol.local` | `Planta2026!` |
+| Repartidor | `reparto@aquacontrol.local` | `Planta2026!` |
 
-## Code of Conduct
+Cada contraseña se puede sobrescribir con `SEED_ADMIN_PASSWORD`, `SEED_SUPERADMIN_PASSWORD`, `SEED_ADMIN_EMPRESA_PASSWORD`, `SEED_ADMIN_SUCURSAL_PASSWORD` y `SEED_PLANTA_PASSWORD`. **No uses estas cuentas en producción sin cambiarlas.**
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Modelo de acceso
 
-## Security Vulnerabilities
+| Perfil | Alcance | Puede |
+|---|---|---|
+| **SuperAdmin** | Todas las empresas | Panel de plataforma, empresas, equipo de soporte, marca, roles y todos los módulos |
+| **Administrador de empresa** | Su empresa | Todos los módulos de su empresa, sedes, usuarios y personal operativo; no administra roles ni el panel de plataforma |
+| **Administrador de sucursal** | Solo su sede | Operación comercial, clientes, reparto y usuarios de su sede; no crea sedes ni asigna roles administrativos |
+| **Perfiles operativos** | Su sede | Jefe de Planta, Almacenero, Cajero/Vendedor y Repartidor según sus permisos |
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+- El catálogo de roles es **compartido por todas las empresas** y solo lo administra el SuperAdmin.
+- Los permisos activos y sus etiquetas viven en `app/Support/SystemPermissionCatalog.php`.
+- Los roles canónicos viven en `app/Support/SystemRoles.php`.
+- Las cuentas de plataforma no pertenecen a ninguna empresa ni sede.
+- El permiso `alcance sucursal` restringe datos y acciones a la sede del usuario.
 
-## License
+## Comandos útiles
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+```bash
+php artisan migrate:fresh --seed        # Recrear base con datos de demostración (destructivo)
+php artisan db:seed                     # Reejecutar seeders (idempotente)
+php artisan test --compact              # Suite completa sobre SQLite en memoria
+php artisan view:cache                  # Compilar vistas Blade
+php artisan route:list                  # Ver rutas registradas
+```
+
+## Estructura relevante
+
+```text
+app/
+├── Http/Controllers/            # Módulos web (Ventas, Clientes, Reparto, Inventario…)
+│   └── Plataforma/              # Empresas, equipo de soporte y apariencia
+├── Http/Middleware/             # Empresa, sede, estado de cuenta y API
+├── Models/                      # Dominio en español
+├── Services/                    # Lógica transaccional y alcance territorial
+└── Support/                     # EmpresaActual, SystemRoles, SystemPermissionCatalog
+
+database/seeders/                # Empresa, sede, roles, personal, zona y clientes
+resources/views/                 # Blade por módulo
+routes/                          # web.php, api.php, auth.php
+tests/Feature/                   # Cobertura funcional y de seguridad
+```
+
+## Pruebas
+
+```bash
+php artisan test --compact
+```
+
+La suite usa SQLite en memoria; `tests/TestCase.php` bloquea cualquier otra conexión para no tocar la base de desarrollo.
+
+## Pendientes conocidos
+
+- Ejecutar `php artisan migrate:fresh --seed` sobre MySQL y validar los perfiles en el navegador.
+- La app Flutter aún no envía la cabecera `X-Empresa`; no activar una segunda empresa hasta actualizarla.
+- Inventario, compras, producción y ajustes requieren `sede_id` para habilitarse al Administrador de sucursal.
+- MFA/doble aprobación y alta de SuperAdmins por CLI quedan para una etapa posterior.

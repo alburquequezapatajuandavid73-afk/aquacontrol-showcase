@@ -11,29 +11,30 @@ class AdminUserSeeder extends Seeder
 {
     public function run(): void
     {
-        $admin = User::firstOrCreate(
+        // Búsqueda robusta: si la cuenta ya existe (por correo o usuario) se
+        // reutiliza sin reiniciar su contraseña.
+        $admin = User::entreEmpresas()
+            ->where(fn ($query) => $query->where('email', 'Superadmin@admin.com')->orWhere('usuario', 'SuperAdministrador'))
+            ->first() ?? new User();
 
-            [
-                'usuario' => 'Administrador'
-            ],
+        $admin->fill([
+            'usuario' => 'SuperAdministrador',
+            'email' => 'Superadmin@admin.com',
+            'dni' => '12345678',
+            'estado' => true,
+        ]);
 
-            [
-                'email' => 'admin@admin.com',
-                'dni' => '12345678',
-                'password' => Hash::make((string) env('SEED_ADMIN_PASSWORD', '12345678')),
-                'estado' => true,
-            ]
-        );
-
-        $rolAdmin = Role::where('name', 'SuperAdmin')->first();
-
-        if ($rolAdmin && !$admin->hasRole($rolAdmin)) {
-
-            $admin->assignRole($rolAdmin);
-
+        if (! $admin->exists) {
+            $admin->password = Hash::make((string) env('SEED_ADMIN_PASSWORD', '12345678'));
         }
 
-        // El SuperAdmin es personal de plataforma: no pertenece a ninguna empresa.
-        $admin->forceFill(['empresa_id' => null])->saveQuietly();
+        // El SuperAdmin es personal de plataforma: no pertenece a ninguna empresa ni sede.
+        $admin->forceFill(['empresa_id' => null, 'sede_id' => null])->saveQuietly();
+
+        $rolAdmin = Role::findOrCreate('SuperAdmin', 'web');
+
+        if (! $admin->hasRole($rolAdmin)) {
+            $admin->assignRole($rolAdmin);
+        }
     }
 }

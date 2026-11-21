@@ -252,6 +252,170 @@ it('completa el lote cuando todas sus entregas alcanzan un estado terminal', fun
         ->and($lote->completado_at)->not->toBeNull();
 });
 
+it('afecta solo la línea reportada en un pedido con varios productos', function (): void {
+    $admin = usuarioDelivery('SuperAdmin', '44556689');
+    $repartidor = usuarioDelivery('Repartidor', '44556690');
+    $productoA = productoDelivery(10);
+    $productoA->update(['nombreProducto' => 'Bidón Sano 20L']);
+    $productoB = productoDelivery(10);
+    $productoB->update(['nombreProducto' => 'Bidón Dañado 20L']);
+    $sede = Sede::query()->where('codigo', 'SEDE-DELIVERY-TEST')->firstOrFail();
+
+    $pedido = Pedido::create([
+        'cliente_id' => clienteDelivery()->id, 'codigo_comprobante' => 'PED-TEST-MULTI',
+        'metodo_pago' => 'efectivo', 'tipo_comprobante' => 'NOTA_VENTA', 'direccion_envio' => 'Ruta de pruebas 100',
+        'estado_pago' => 'pendiente', 'estado_entrega' => 'pendiente', 'total' => 60, 'sede_id' => $sede->id,
+    ]);
+    $lineaA = $pedido->detalles()->create(['producto_id' => $productoA->id, 'cantidad' => 2, 'precio' => 12, 'subtotal' => 24]);
+    $lineaB = $pedido->detalles()->create(['producto_id' => $productoB->id, 'cantidad' => 3, 'precio' => 12, 'subtotal' => 36]);
+
+    $lote = app(DeliveryService::class)->asignarLote([$pedido->id], $repartidor->id, $admin->id);
+    app(DeliveryService::class)->iniciarLote($lote->id, $repartidor->id);
+
+    expect((int) $productoA->refresh()->stock)->toBe(8)
+        ->and((int) $productoB->refresh()->stock)->toBe(7);
+
+    app(DeliveryService::class)->registrarIncidencia($pedido->id, $repartidor->id, [
+        'tipo' => IncidenciaReparto::BIDON_ROTO,
+        'pedido_detalle_id' => $lineaB->id,
+        'cantidad' => 1,
+        'observacion' => 'Se rompió al bajarlo del vehículo',
+    ]);
+
+    // La línea sana regresa completa; la línea afectada solo pierde la unidad dañada.
+    expect((int) $productoA->refresh()->stock)->toBe(10)
+        ->and((int) $productoB->refresh()->stock)->toBe(9)
+        ->and($pedido->refresh()->estado_entrega)->toBe('reprogramacion_pendiente')
+        ->and($lote->refresh()->estado)->toBe(RepartoLote::COMPLETADO);
+
+    $this->assertDatabaseCount('mermas', 1);
+    $this->assertDatabaseHas('mermas', [
+        'producto_id' => $productoB->id, 'pedido_id' => $pedido->id, 'cantidad' => 1,
+    ]);
+    $this->assertDatabaseMissing('mermas', ['producto_id' => $productoA->id]);
+    $this->assertDatabaseHas('incidencias_reparto', [
+        'pedido_detalle_id' => $lineaB->id, 'tipo' => 'bidon_roto', 'cantidad' => 1,
+    ]);
+    $this->assertDatabaseMissing('historial_inventarios', [
+        'tipo_entidad' => 'producto', 'entidad_id' => $productoA->id, 'categoria_movimiento' => 'MERMA',
+    ]);
+    $this->assertDatabaseHas('historial_inventarios', [
+        'tipo_entidad' => 'producto', 'entidad_id' => $productoA->id,
+        'tipo_movimiento' => 'ingreso', 'categoria_movimiento' => 'ENTREGA', 'cantidad' => 2,
+    ]);
+    $this->assertDatabaseHas('historial_inventarios', [
+        'tipo_entidad' => 'producto', 'entidad_id' => $productoB->id,
+        'categoria_movimiento' => 'MERMA', 'cantidad' => 1,
+    ]);
+    $this->assertDatabaseCount('ventas', 0);
+
+    $reintento = app(DeliveryService::class)->asignarLote([$pedido->id], $repartidor->id, $admin->id);
+    app(DeliveryService::class)->iniciarLote($reintento->id, $repartidor->id);
+
+    expect((int) $productoA->refresh()->stock)->toBe(8)
+        ->and((int) $productoB->refresh()->stock)->toBe(6);
+
+    cajaDelivery($repartidor);
+    app(DeliveryService::class)->avanzar($pedido->id, DeliveryService::ENTREGADO, $repartidor->id);
+
+    // El re-intento no vuelve a mermar: solo repone y entrega las unidades vigentes.
+    expect((int) $productoA->refresh()->stock)->toBe(8)
+        ->and((int) $productoB->refresh()->stock)->toBe(6)
+        ->and($pedido->refresh()->estado_entrega)->toBe(DeliveryService::ENTREGADO)
+        ->and($pedido->deliveries()->where('numero_intento', 1)->value('estado'))->toBe('CON_INCIDENCIA')
+        ->and($pedido->deliveries()->where('numero_intento', 2)->value('estado'))->toBe('ENTREGADO');
+    $this->assertDatabaseCount('mermas', 1);
+
+    $venta = Venta::query()->where('pedido_id', $pedido->id)->sole();
+    expect($venta->detalles()->where('producto_id', $productoA->id)->value('cantidad'))->toBe(2)
+        ->and($venta->detalles()->where('producto_id', $productoB->id)->value('cantidad'))->toBe(3);
+});
+
+it('devuelve todo el pedido cuando el cliente rechaza la entrega', function (): void {
+    $admin = usuarioDelivery('SuperAdmin', '44556691');
+    $repartidor = usuarioDelivery('Repartidor', '44556692');
+    $producto = productoDelivery(10);
+    $pedido = pedidoDelivery(clienteDelivery(), $producto, 1, 3);
+    $lote = app(DeliveryService::class)->asignarLote([$pedido->id], $repartidor->id, $admin->id);
+    app(DeliveryService::class)->iniciarLote($lote->id, $repartidor->id);
+
+    app(DeliveryService::class)->registrarIncidencia($pedido->id, $repartidor->id, [
+        'tipo' => IncidenciaReparto::CLIENTE_REFUSO,
+        'observacion' => 'El cliente ya compró agua en otro establecimiento',
+    ]);
+
+    expect((int) $producto->refresh()->stock)->toBe(10)
+        ->and($pedido->refresh()->estado_entrega)->toBe('reprogramacion_pendiente');
+    $this->assertDatabaseHas('incidencias_reparto', [
+        'tipo' => 'cliente_refuso', 'afecta_inventario' => false, 'cantidad' => 0,
+    ]);
+    $this->assertDatabaseCount('mermas', 0);
+    $this->assertDatabaseHas('tracking_eventos', [
+        'pedido_id' => $pedido->id,
+        'estado' => 'REPROGRAMACION_PENDIENTE',
+        'incidencia_tipo' => 'cliente_refuso',
+    ]);
+});
+
+it('exige describir la incidencia cuando el motivo es otra', function (): void {
+    $admin = usuarioDelivery('SuperAdmin', '44556693');
+    $repartidor = usuarioDelivery('Repartidor', '44556694');
+    $producto = productoDelivery(10);
+    $pedido = pedidoDelivery(clienteDelivery(), $producto, 1, 2);
+    $lote = app(DeliveryService::class)->asignarLote([$pedido->id], $repartidor->id, $admin->id);
+    app(DeliveryService::class)->iniciarLote($lote->id, $repartidor->id);
+    $detalle = $pedido->detalles()->firstOrFail();
+
+    expect(fn () => app(DeliveryService::class)->registrarIncidencia($pedido->id, $repartidor->id, [
+        'tipo' => IncidenciaReparto::OTRA,
+        'pedido_detalle_id' => $detalle->id,
+        'cantidad' => 1,
+    ]))->toThrow(ValidationException::class);
+
+    app(DeliveryService::class)->registrarIncidencia($pedido->id, $repartidor->id, [
+        'tipo' => IncidenciaReparto::OTRA,
+        'pedido_detalle_id' => $detalle->id,
+        'cantidad' => 1,
+        'observacion' => 'El precinto llegó violentado desde planta',
+    ]);
+
+    expect((int) $producto->refresh()->stock)->toBe(9)
+        ->and($pedido->refresh()->estado_entrega)->toBe('reprogramacion_pendiente');
+    $this->assertDatabaseHas('incidencias_reparto', [
+        'tipo' => 'otra', 'cantidad' => 1,
+        'observacion' => 'El precinto llegó violentado desde planta',
+    ]);
+    $this->assertDatabaseHas('mermas', [
+        'producto_id' => $producto->id, 'cantidad' => 1,
+        'motivo' => 'Otra incidencia registrada durante el reparto',
+    ]);
+});
+
+it('rechaza tipos de incidencia fuera del catálogo desde la API', function (): void {
+    $admin = usuarioDelivery('SuperAdmin', '44556695');
+    $repartidor = usuarioDelivery('Repartidor', '44556696');
+    $pedido = pedidoDelivery(clienteDelivery(), productoDelivery(), 1, 2);
+    $lote = app(DeliveryService::class)->asignarLote([$pedido->id], $repartidor->id, $admin->id);
+    app(DeliveryService::class)->iniciarLote($lote->id, $repartidor->id);
+
+    Sanctum::actingAs($repartidor, ['role:repartidor']);
+    $this->postJson("/api/repartidor/pedidos/{$pedido->id}/incidencias", [
+        'tipo' => 'desconocida',
+    ])->assertUnprocessable()
+        ->assertJsonPath('success', false)
+        ->assertJsonStructure(['data' => ['errors' => ['tipo']]]);
+
+    $this->postJson("/api/repartidor/pedidos/{$pedido->id}/incidencias", [
+        'tipo' => IncidenciaReparto::OTRA,
+        'pedido_detalle_id' => $pedido->detalles()->value('id'),
+        'cantidad' => 1,
+        'observacion' => '',
+    ])->assertUnprocessable()
+        ->assertJsonStructure(['data' => ['errors' => ['observacion']]]);
+
+    expect($pedido->refresh()->estado_entrega)->toBe(DeliveryService::EN_RUTA);
+});
+
 it('convierte una entrega en venta y movimiento de caja una sola vez', function (): void {
     $admin = usuarioDelivery('SuperAdmin', '44556687');
     $repartidor = usuarioDelivery('Repartidor', '44556688');

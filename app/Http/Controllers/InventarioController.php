@@ -76,9 +76,11 @@ class InventarioController extends Controller
         DB::transaction(function () use ($data): void {
             $cliente = Cliente::query()->lockForUpdate()->findOrFail($data['cliente_id']);
             $tipoEnvaseId = (int) ($data['tipo_envase_id'] ?? $this->envases->tipoPredeterminado()->id);
-            $this->envases->ajustarCustodiaCliente($cliente, $tipoEnvaseId, -$data['cantidad']);
-            if ((int) $cliente->fresh()->envases_en_poder < 0) {
-                throw new \RuntimeException('La devolución supera los envases registrados en poder del cliente.');
+            if ($this->envases->generaCustodia($tipoEnvaseId)) {
+                $this->envases->ajustarCustodiaCliente($cliente, $tipoEnvaseId, -$data['cantidad']);
+                if ((int) $cliente->fresh()->envases_en_poder < 0) {
+                    throw new \RuntimeException('La devolución supera los envases registrados en poder del cliente.');
+                }
             }
             $planta = $this->envases->inventarioPlanta($tipoEnvaseId);
             $this->lotes->registrarIngresoConLote(

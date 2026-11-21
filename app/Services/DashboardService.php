@@ -9,11 +9,15 @@ use App\Models\Inventario;
 use App\Models\Pedido;
 use App\Models\Produccion;
 use App\Models\Producto;
+use App\Models\User;
 use App\Models\Venta;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Auth;
 
 final class DashboardService
 {
+    public function __construct(private readonly SedeOperativaService $sedes) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -22,7 +26,17 @@ final class DashboardService
         $hoy = CarbonImmutable::now('America/Lima')->startOfDay();
         $ayer = $hoy->subDay();
 
+        // El Administrador de sucursal solo ve los indicadores comerciales de su
+        // sede. Los catálogos e inventario son corporativos y no tienen dimensión
+        // territorial propia. El alcance -1 (sin sede activa) no devuelve datos.
+        $actor = Auth::user();
+        $sedeId = $actor instanceof User ? $this->sedes->sedeFiltro($actor) : null;
+
         $ventasPorCanal = Venta::query()
+            ->when($sedeId !== null, fn ($query) => $query->whereHas(
+                'cierreCaja',
+                fn ($cierre) => $cierre->where('sede_id', $sedeId),
+            ))
             ->whereDate('fechaVenta', $hoy)
             ->where('estadoVenta', '!=', Venta::ESTADO_ANULADO)
             ->selectRaw('tipo_entrega, SUM(total) as total')
@@ -31,16 +45,30 @@ final class DashboardService
 
         $ventasHoy = (float) $ventasPorCanal->sum();
         $ventasAyer = (float) Venta::query()
+            ->when($sedeId !== null, fn ($query) => $query->whereHas(
+                'cierreCaja',
+                fn ($cierre) => $cierre->where('sede_id', $sedeId),
+            ))
             ->whereDate('fechaVenta', $ayer)
             ->where('estadoVenta', '!=', Venta::ESTADO_ANULADO)
             ->sum('total');
 
-        $clientesTotales = Cliente::query()->count();
-        $clientesAyer = Cliente::query()->where('created_at', '<', $hoy)->count();
+        $clientesTotales = Cliente::query()
+            ->when($sedeId !== null, fn ($query) => $query->where('sede_id', $sedeId))
+            ->count();
+        $clientesAyer = Cliente::query()
+            ->when($sedeId !== null, fn ($query) => $query->where('sede_id', $sedeId))
+            ->where('created_at', '<', $hoy)
+            ->count();
         $produccionHoy = $this->produccionDelDia($hoy);
         $produccionAyer = $this->produccionDelDia($ayer);
 
-        $carteraBase = DeudaCliente::query()->conSaldo();
+        $carteraBase = DeudaCliente::query()
+            ->conSaldo()
+            ->when($sedeId !== null, fn ($query) => $query->whereHas(
+                'venta.cierreCaja',
+                fn ($cierre) => $cierre->where('sede_id', $sedeId),
+            ));
         $carteraVencida = (float) (clone $carteraBase)->vencidas($hoy)->sum('saldo');
         $carteraTotal = (float) (clone $carteraBase)->sum('saldo');
 
@@ -64,13 +92,22 @@ final class DashboardService
                 ->get(['id', 'nombre_insumo', 'stock_actual', 'stock_minimo_alerta', 'unidad_medida']),
             'produccionHoy' => $produccionHoy,
             'porcentajeProduccion' => $this->variacion($produccionHoy, $produccionAyer),
-            'pedidosHoy' => Pedido::query()->whereDate('created_at', $hoy)->count(),
+            'pedidosHoy' => Pedido::query()
+                ->when($sedeId !== null, fn ($query) => $query->where('sede_id', $sedeId))
+                ->whereDate('created_at', $hoy)
+                ->count(),
             'cartera' => [
                 'total' => $carteraTotal,
                 'vigente' => max(0, $carteraTotal - $carteraVencida),
                 'vencida' => $carteraVencida,
             ],
-            'actividadesHoy' => Actividad::query()->with('user:id,usuario')->whereBetween('created_at', [$hoy, $hoy->endOfDay()])->latest()->limit(20)->get(),
+            'actividadesHoy' => Actividad::query()
+                ->with('user:id,usuario')
+                ->when($sedeId !== null, fn ($query) => $query->where('sede_id', $sedeId))
+                ->whereBetween('created_at', [$hoy, $hoy->endOfDay()])
+                ->latest()
+                ->limit(20)
+                ->get(),
         ];
     }
 

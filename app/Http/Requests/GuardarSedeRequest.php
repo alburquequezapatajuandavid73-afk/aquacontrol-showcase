@@ -12,7 +12,10 @@ final class GuardarSedeRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('modulo delivery') === true;
+        // La definición del territorio se administra desde Empresa; se mantiene
+        // compatibilidad con los perfiles que históricamente la gestionaban en Reparto.
+        return $this->user()?->can('modulo empresa') === true
+            || $this->user()?->can('modulo delivery') === true;
     }
 
     protected function prepareForValidation(): void

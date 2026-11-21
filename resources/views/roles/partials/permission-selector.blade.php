@@ -20,17 +20,26 @@
 
             <div class="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2 sm:p-5">
                 @foreach($group['permissions'] as $permissionName => $permission)
-                    <label class="group flex cursor-pointer items-start gap-3 rounded-xl border bg-white p-3.5 transition hover:border-sky-300 hover:shadow-sm {{ in_array($permissionName, $selectedPermissions, true) ? 'border-sky-300 ring-2 ring-sky-100' : 'border-slate-200' }}">
+                    @php $soloSuperAdmin = $permissionName === 'modulo roles'; @endphp
+                    <label class="group flex items-start gap-3 rounded-xl border bg-white p-3.5 transition {{ $soloSuperAdmin ? 'cursor-not-allowed border-slate-200 opacity-70' : 'cursor-pointer hover:border-sky-300 hover:shadow-sm '.(in_array($permissionName, $selectedPermissions, true) ? 'border-sky-300 ring-2 ring-sky-100' : 'border-slate-200') }}">
                         <input
                             type="checkbox"
                             name="permisos[]"
                             value="{{ $permissionName }}"
                             @checked(in_array($permissionName, $selectedPermissions, true))
-                            class="mt-0.5 h-5 w-5 rounded border-slate-300 text-sky-600 focus:ring-sky-500"
+                            @disabled($soloSuperAdmin)
+                            class="mt-0.5 h-5 w-5 rounded border-slate-300 text-sky-600 focus:ring-sky-500 disabled:cursor-not-allowed"
                         >
                         <span class="min-w-0">
-                            <span class="block text-sm font-bold leading-5 text-slate-800">{{ $permission['label'] }}</span>
-                            <span class="mt-1 block text-xs leading-5 text-slate-500">{{ $permission['description'] }}</span>
+                            <span class="block text-sm font-bold leading-5 text-slate-800">
+                                {{ $permission['label'] }}
+                                @if($soloSuperAdmin)
+                                    <span class="ml-1 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">Solo SuperAdmin</span>
+                                @endif
+                            </span>
+                            <span class="mt-1 block text-xs leading-5 text-slate-500">
+                                {{ $soloSuperAdmin ? 'El módulo de roles solo es accesible para el rol SuperAdmin; no se puede asignar a roles personalizados.' : $permission['description'] }}
+                            </span>
                         </span>
                     </label>
                 @endforeach

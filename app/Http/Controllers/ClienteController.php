@@ -7,21 +7,26 @@ use App\Models\Actividad;
 use App\Models\Cliente;
 use App\Models\ClienteDireccion;
 use App\Models\Sede;
+use App\Models\User;
 use App\Models\Venta;
+use App\Models\ZonaReparto;
 use App\Services\ClasificacionTerritorialService;
 use App\Services\ClienteActivationService;
 use App\Services\DeliveryService;
+use App\Services\SedeOperativaService;
 use App\Support\ReglaEmpresa;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ClienteController extends Controller
 {
     public function __construct(
         private readonly ClasificacionTerritorialService $territorios,
         private readonly ClienteActivationService $activacionClientes,
+        private readonly SedeOperativaService $sedesOperativas,
     ) {}
 
     /**
@@ -36,6 +41,10 @@ class ClienteController extends Controller
         ]);
         $search = trim($filtros['search'] ?? '');
         $query = Cliente::query()->buscar($search);
+
+        if ($request->user() instanceof User) {
+            $query = $this->sedesOperativas->aplicarAlcance($query, $request->user());
+        }
 
         // 2. Filtro por Tipo de Cliente (Persona/Empresa)
         $query->when(isset($filtros['tipo']), fn ($query) => $query->where('tipo_cliente', $filtros['tipo']));
@@ -54,7 +63,11 @@ class ClienteController extends Controller
                 'direcciones as direcciones_sin_clasificar_count' => fn ($query) => $query->where('activo', true)->where('estado_clasificacion', ClienteDireccion::SIN_CLASIFICAR),
             ])->latest()->paginate(10)->withQueryString();
 
-        $sedes = Sede::query()->where('activo', true)->with(['zonas' => fn ($q) => $q->where('activo', true)->orderBy('nombre')])->orderBy('nombre')->get();
+        $sedesQuery = Sede::query()->where('activo', true);
+        if ($request->user() instanceof User) {
+            $sedesQuery = $this->sedesOperativas->limitarSedes($sedesQuery, $request->user());
+        }
+        $sedes = $sedesQuery->with(['zonas' => fn ($q) => $q->where('activo', true)->orderBy('nombre')])->orderBy('nombre')->get();
 
         return view('clientes.index', compact('clientes', 'search', 'sedes'));
     }
@@ -73,6 +86,7 @@ class ClienteController extends Controller
         $validated['creado_como_express'] = true;
         $validated['estado'] = true;
         $territorio = $this->territorios->clasificar(isset($validated['zona_reparto_id']) ? (int) $validated['zona_reparto_id'] : null);
+        $territorio = $this->restringirTerritorio($request, $territorio);
         $aliasDireccion = trim((string) ($validated['direccion_alias'] ?? ''));
         unset($validated['direccion_alias']);
         $validated = $this->aplicarTerritorioDerivado($validated, $territorio);
@@ -116,10 +130,16 @@ class ClienteController extends Controller
     /**
      * Muestra el perfil del cliente, su mora y su historial de despachos.
      */
-    public function show(Cliente $cliente)
+    public function show(Cliente $cliente, ?Request $request = null)
     {
+        $request ??= request();
+        $this->autorizarCliente($request, $cliente);
         $cliente->load(['envasesPorTipo.tipoEnvase', 'direcciones.sede', 'direcciones.zonaReparto']);
-        $sedes = Sede::query()->where('activo', true)
+        $sedesQuery = Sede::query()->where('activo', true);
+        if ($request->user() instanceof User) {
+            $sedesQuery = $this->sedesOperativas->limitarSedes($sedesQuery, $request->user());
+        }
+        $sedes = $sedesQuery
             ->with(['zonas' => fn ($query) => $query->where('activo', true)->orderBy('nombre')])
             ->orderBy('nombre')->get();
         // La cuenta por cobrar es la fuente de verdad: refleja abonos parciales y pagos totales.
@@ -140,11 +160,13 @@ class ClienteController extends Controller
      */
     public function update(Request $request, Cliente $cliente)
     {
+        $this->autorizarCliente($request, $cliente);
         $validated = $request->validate($this->reglasValidacion($request, $cliente->id), $this->mensajesValidacion());
         $emailAnterior = mb_strtolower(trim((string) $cliente->email));
         $emailNuevo = mb_strtolower(trim((string) ($validated['email'] ?? '')));
         $emailCambio = $emailAnterior !== $emailNuevo;
         $territorio = $this->territorios->clasificar(isset($validated['zona_reparto_id']) ? (int) $validated['zona_reparto_id'] : null);
+        $territorio = $this->restringirTerritorio($request, $territorio);
         $aliasDireccion = trim((string) ($validated['direccion_alias'] ?? ''));
         unset($validated['direccion_alias']);
         $validated = $this->aplicarTerritorioDerivado($validated, $territorio);
@@ -189,6 +211,7 @@ class ClienteController extends Controller
      */
     public function destroy(Request $request, Cliente $cliente)
     {
+        $this->autorizarCliente($request, $cliente);
         $resultado = DB::transaction(function () use ($cliente): array {
             $bloqueado = Cliente::query()->lockForUpdate()->findOrFail($cliente->id);
             if ($bloqueado->estado && $bloqueado->pedidos()->whereIn('estado_entrega', [
@@ -231,21 +254,26 @@ class ClienteController extends Controller
 
     public function storeDireccion(GuardarClienteDireccionRequest $request, Cliente $cliente)
     {
-        $this->territorios->crearDireccion($cliente, $request->validated(), (int) $request->user()->getKey());
+        $this->autorizarCliente($request, $cliente);
+        $datos = $this->restringirZonaDeDireccion($request, $request->validated());
+        $this->territorios->crearDireccion($cliente, $datos, (int) $request->user()->getKey());
 
         return back()->with('success', 'Dirección registrada correctamente.');
     }
 
     public function updateDireccion(GuardarClienteDireccionRequest $request, Cliente $cliente, ClienteDireccion $direccion)
     {
+        $this->autorizarCliente($request, $cliente);
         abort_unless((int) $direccion->cliente_id === (int) $cliente->id, 404);
-        $this->territorios->actualizarDireccion($direccion, $request->validated(), (int) $request->user()->getKey());
+        $datos = $this->restringirZonaDeDireccion($request, $request->validated());
+        $this->territorios->actualizarDireccion($direccion, $datos, (int) $request->user()->getKey());
 
         return back()->with('success', 'Dirección actualizada correctamente.');
     }
 
     public function predeterminarDireccion(Request $request, Cliente $cliente, ClienteDireccion $direccion)
     {
+        $this->autorizarCliente($request, $cliente);
         abort_unless((int) $direccion->cliente_id === (int) $cliente->id, 404);
         $this->territorios->marcarPredeterminada($direccion, (int) $request->user()->getKey());
 
@@ -254,6 +282,7 @@ class ClienteController extends Controller
 
     public function destroyDireccion(Request $request, Cliente $cliente, ClienteDireccion $direccion)
     {
+        $this->autorizarCliente($request, $cliente);
         abort_unless((int) $direccion->cliente_id === (int) $cliente->id, 404);
         $this->territorios->desactivarDireccion($direccion, (int) $request->user()->getKey());
 
@@ -262,6 +291,7 @@ class ClienteController extends Controller
 
     public function activarDireccion(Request $request, Cliente $cliente, ClienteDireccion $direccion)
     {
+        $this->autorizarCliente($request, $cliente);
         abort_unless((int) $direccion->cliente_id === (int) $cliente->id, 404);
         $reactivada = $this->territorios->activarDireccion($direccion, (int) $request->user()->getKey());
 
@@ -275,6 +305,7 @@ class ClienteController extends Controller
 
     public function reenviarActivacion(Request $request, Cliente $cliente)
     {
+        $this->autorizarCliente($request, $cliente);
         if ($cliente->acceso_app_estado !== Cliente::ACCESO_PENDIENTE) {
             return back()->with('error', 'La cuenta móvil de este cliente no está pendiente de activación.');
         }
@@ -308,11 +339,94 @@ class ClienteController extends Controller
             ->activos()
             ->buscar($search)
             ->with(['direcciones' => fn ($query) => $query->where('activo', true)->with(['sede', 'zonaReparto'])])
-            ->select('id', 'nombre', 'documento', 'tipo_cliente', 'condicion_pago', 'comprobante_predeterminado', 'telefono', 'email', 'direccion', 'referencia', 'sede_id', 'zona_reparto_id', 'distrito', 'sector', 'estado', 'envases_en_poder')
-            ->take(10)
-            ->get();
+            ->select('id', 'nombre', 'documento', 'tipo_cliente', 'condicion_pago', 'comprobante_predeterminado', 'telefono', 'email', 'direccion', 'referencia', 'sede_id', 'zona_reparto_id', 'distrito', 'sector', 'estado', 'envases_en_poder');
+
+        if ($request->user() instanceof User) {
+            $clientes = $this->sedesOperativas->aplicarAlcance($clientes, $request->user());
+        }
+
+        $clientes = $clientes->take(10)->get();
 
         return response()->json($clientes);
+    }
+
+    /**
+     * Fuerza la sede propia en el territorio del cliente cuando el usuario
+     * tiene alcance de sucursal y rechaza zonas de otra sucursal.
+     *
+     * @param  array{zona_reparto_id:?int,sede_id:?int,estado_clasificacion:string,distrito:?string,sector:?string}  $territorio
+     * @return array{zona_reparto_id:?int,sede_id:?int,estado_clasificacion:string,distrito:?string,sector:?string}
+     */
+    private function restringirTerritorio(Request $request, array $territorio): array
+    {
+        $actor = $request->user();
+        if (! $actor instanceof User || ! $this->sedesOperativas->limitadoASuSede($actor)) {
+            return $territorio;
+        }
+
+        $sede = $this->sedesOperativas->sedeLimite($actor);
+        if ($sede === null) {
+            throw ValidationException::withMessages([
+                'zona_reparto_id' => 'Su cuenta no tiene una sucursal activa asignada.',
+            ]);
+        }
+
+        $sedeTerritorio = $territorio['sede_id'] ?? null;
+        if ($sedeTerritorio !== null && (int) $sedeTerritorio !== (int) $sede->getKey()) {
+            throw ValidationException::withMessages([
+                'zona_reparto_id' => 'La zona seleccionada pertenece a otra sucursal.',
+            ]);
+        }
+
+        $territorio['sede_id'] = (int) $sede->getKey();
+
+        return $territorio;
+    }
+
+    /**
+     * Impide que un operador con alcance de sucursal registre direcciones que
+     * apunten a zonas de otra sucursal. La sede de la dirección se deriva de la
+     * zona, por lo que esta validación cierra la escritura cruzada de territorio.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array<string, mixed>
+     */
+    private function restringirZonaDeDireccion(Request $request, array $datos): array
+    {
+        $actor = $request->user();
+        if (! $actor instanceof User || ! $this->sedesOperativas->limitadoASuSede($actor)) {
+            return $datos;
+        }
+
+        $sede = $this->sedesOperativas->sedeLimite($actor);
+        if ($sede === null) {
+            throw ValidationException::withMessages([
+                'zona_reparto_id' => 'Su cuenta no tiene una sucursal activa asignada.',
+            ]);
+        }
+
+        $zonaId = isset($datos['zona_reparto_id']) && $datos['zona_reparto_id'] !== null
+            ? (int) $datos['zona_reparto_id']
+            : null;
+
+        if ($zonaId !== null) {
+            $zona = ZonaReparto::query()->find($zonaId);
+            if (! $zona || (int) $zona->sede_id !== (int) $sede->getKey()) {
+                throw ValidationException::withMessages([
+                    'zona_reparto_id' => 'La zona seleccionada pertenece a otra sucursal.',
+                ]);
+            }
+        }
+
+        return $datos;
+    }
+
+    private function autorizarCliente(Request $request, Cliente $cliente): void
+    {
+        $actor = $request->user();
+        if ($actor instanceof User) {
+            $this->sedesOperativas->autorizarSedeDe($actor, $cliente->sede_id);
+        }
     }
 
     /**

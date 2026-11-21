@@ -37,17 +37,16 @@ class ResolverEmpresaActual
         try {
             if ($usuario instanceof User && $usuario->tieneAlcanceGlobal()) {
                 $soporte = $this->empresaDeSoporte($request);
-                if ($soporte === null) {
-                    // El personal de plataforma no usa la app móvil.
-                    abort_if($request->is('api/*'), 403, 'Tu rol no tiene acceso a la aplicación móvil.');
-                    // Sin empresa elegida, el soporte solo navega su panel: nunca opera "por defecto" en una empresa.
-                    if (! $request->routeIs(self::RUTAS_DE_PLATAFORMA)) {
-                        return redirect()->route('plataforma.dashboard')
-                            ->with('warning', 'Elige una empresa en el panel de plataforma para operar con sus datos.');
-                    }
+                if ($soporte !== null) {
+                    // Empresa elegida explícitamente desde el panel de plataforma.
+                    $this->empresaActual->establecer($soporte);
+                } elseif ($request->routeIs(self::RUTAS_DE_PLATAFORMA)) {
+                    // Su panel y las pantallas de cuenta no operan sobre una empresa concreta.
                     $this->empresaActual->establecerModoPlataforma(true);
                 } else {
-                    $this->empresaActual->establecer($soporte);
+                    // Acceso total: entra a un módulo de empresa sin elegir una, así que se
+                    // resuelve la empresa activa más antigua en lugar de bloquearlo.
+                    $this->empresaActual->establecer($this->empresaPredeterminada());
                 }
             } else {
                 $this->empresaActual->establecer($this->resolver($request));
@@ -67,6 +66,15 @@ class ResolverEmpresaActual
         $activa = $elegida ? Empresa::query()->where('activo', true)->whereKey($elegida)->value('id') : null;
 
         return $activa === null ? null : (int) $activa;
+    }
+
+    /** Empresa activa más antigua: contexto por defecto del acceso total sin empresa elegida. */
+    private function empresaPredeterminada(): int
+    {
+        $id = $this->empresaActual->predeterminadaId();
+        abort_if($id === null, 503, 'No hay empresas activas configuradas.');
+
+        return $id;
     }
 
     private function resolver(Request $request): int

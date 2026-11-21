@@ -1,5 +1,5 @@
 <x-app-layout>
-    <div class="max-w-6xl mx-auto my-8 p-4 space-y-6" x-data="{ openModal: false, editMode: false, cliente: {} }">
+    <div class="max-w-6xl mx-auto my-8 p-4 space-y-6" x-data="{ openModal: false, editMode: false, pasoCliente: 1, cliente: {}, siguientePasoCliente() { if (this.pasoCliente === 1 && (!this.cliente.documento || !this.cliente.nombre)) { return; } this.pasoCliente = Math.min(3, this.pasoCliente + 1); }, retrocederPasoCliente() { this.pasoCliente = Math.max(1, this.pasoCliente - 1); }, irAPasoCliente(paso) { this.pasoCliente = paso; } }">
 
         {{-- Header con acciones --}}
         <div class="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
@@ -84,19 +84,19 @@
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="text-sm text-gray-600">{{ $item->telefono ?? '—' }}</div>
                                 @if($item->direccionPredeterminada)
-                                    <div class="mt-1 max-w-xs truncate text-xs font-semibold text-slate-500" title="{{ $item->direccionPredeterminada->direccion }}">
-                                        {{ $item->direccionPredeterminada->alias }} · {{ $item->direccionPredeterminada->direccion }}
-                                    </div>
-                                    <div class="mt-1 flex flex-wrap gap-1">
-                                        <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[9px] font-black text-sky-700">{{ $item->direcciones_activas_count }} DIRECCIÓN(ES)</span>
-                                        @if($item->direcciones_sin_clasificar_count > 0)
-                                            <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-black text-amber-700">{{ $item->direcciones_sin_clasificar_count }} POR CLASIFICAR</span>
-                                        @else
-                                            <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-black text-emerald-700">COBERTURA LISTA</span>
-                                        @endif
-                                    </div>
+                                <div class="mt-1 max-w-xs truncate text-xs font-semibold text-slate-500" title="{{ $item->direccionPredeterminada->direccion }}">
+                                    {{ $item->direccionPredeterminada->alias }} · {{ $item->direccionPredeterminada->direccion }}
+                                </div>
+                                <div class="mt-1 flex flex-wrap gap-1">
+                                    <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[9px] font-black text-sky-700">{{ $item->direcciones_activas_count }} DIRECCIÓN(ES)</span>
+                                    @if($item->direcciones_sin_clasificar_count > 0)
+                                    <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-black text-amber-700">{{ $item->direcciones_sin_clasificar_count }} POR CLASIFICAR</span>
+                                    @else
+                                    <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[9px] font-black text-emerald-700">COBERTURA LISTA</span>
+                                    @endif
+                                </div>
                                 @else
-                                    <div class="mt-1 text-xs font-bold text-amber-600">Sin dirección reutilizable</div>
+                                <div class="mt-1 text-xs font-bold text-amber-600">Sin dirección reutilizable</div>
                                 @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
@@ -111,9 +111,9 @@
                                     {{ $item->estado == 1 ? 'Activo' : 'Inactivo' }}
                                 </span>
                                 @if($item->acceso_app_estado === \App\Models\Cliente::ACCESO_PENDIENTE)
-                                    <div class="mt-1"><span class="inline-flex rounded-full bg-amber-100 px-2 py-1 text-[9px] font-black text-amber-700">APP PENDIENTE</span></div>
+                                <div class="mt-1"><span class="inline-flex rounded-full bg-amber-100 px-2 py-1 text-[9px] font-black text-amber-700">APP PENDIENTE</span></div>
                                 @elseif($item->acceso_app_estado === \App\Models\Cliente::ACCESO_ACTIVO)
-                                    <div class="mt-1"><span class="inline-flex rounded-full bg-sky-100 px-2 py-1 text-[9px] font-black text-sky-700">APP ACTIVA</span></div>
+                                <div class="mt-1"><span class="inline-flex rounded-full bg-sky-100 px-2 py-1 text-[9px] font-black text-sky-700">APP ACTIVA</span></div>
                                 @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-right">
@@ -192,8 +192,23 @@
                             <input type="hidden" name="_method" value="PUT">
                         </template>
 
+                        {{-- Indicador de pasos del asistente --}}
+                        <div>
+                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                @foreach([['1', 'Identidad', 'Datos de identidad y tipo de cliente.'], ['2', 'Despacho', 'Logística de reparto y cobertura.'], ['3', 'Administración', 'Cobros, comprobante y disponibilidad.']] as [$numero, $titulo, $ayuda])
+                                <button type="button" @click="irAPasoCliente({{ $loop->iteration }})"
+                                    class="rounded-xl border px-3 py-2 text-left transition"
+                                    :class="pasoCliente === {{ $loop->iteration }} ? 'border-cyan-500 bg-cyan-50 ring-2 ring-cyan-100' : 'border-cyan-100 bg-cyan-50/40 opacity-65'">
+                                    <span class="block text-[9px] font-black uppercase tracking-widest" :class="pasoCliente >= {{ $loop->iteration }} ? 'text-blue-600' : 'text-slate-400'">Paso {{ $numero }}</span>
+                                    <span class="mt-0.5 block text-xs font-bold text-slate-700">{{ $titulo }}</span>
+                                    <span class="block text-[10px] font-semibold text-slate-400">{{ $ayuda }}</span>
+                                </button>
+                                @endforeach
+                            </div>
+                        </div>
+
                         {{-- SECCIÓN 1: DATOS DE IDENTIDAD --}}
-                        <div class="bg-blue-50/50 p-4 rounded-2xl border border-blue-100/40 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div x-show="pasoCliente === 1" x-cloak class="bg-blue-50/50 p-4 rounded-2xl border border-blue-100/40 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div class="sm:col-span-2"><span class="text-xs font-black text-blue-800 uppercase tracking-widest">1. Identidad Base</span></div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-600 mb-1">Segmentación *</label>
@@ -213,20 +228,25 @@
                         </div>
 
                         {{-- SECCIÓN 2: LOGÍSTICA DE REPARTO --}}
-                        <div class="bg-cyan-50/30 p-4 rounded-2xl border border-cyan-100/40 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div x-show="pasoCliente === 2" x-cloak class="bg-cyan-50/30 p-4 rounded-2xl border border-cyan-100/40 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div class="sm:col-span-2"><span class="text-xs font-black text-cyan-800 uppercase tracking-widest">2. Despacho y logística de reparto</span></div>
 
                             <div>
                                 <label class="block text-xs font-bold text-slate-600 mb-1">Alias de dirección *</label>
                                 <select x-model="cliente.direccion_alias_tipo" required class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-semibold text-slate-700">
-                                    <option value="Casa">Casa</option><option value="Negocio">Negocio</option><option value="Trabajo">Trabajo</option><option value="Otro">Otro</option>
+                                    <option value="Casa">Casa</option>
+                                    <option value="Negocio">Negocio</option>
+                                    <option value="Trabajo">Trabajo</option>
+                                    <option value="Otro">Otro</option>
                                 </select>
                                 <input type="hidden" name="direccion_alias" :value="cliente.direccion_alias_tipo === 'Otro' ? cliente.direccion_alias_personalizado : cliente.direccion_alias_tipo">
                                 <input x-cloak x-show="cliente.direccion_alias_tipo === 'Otro'" x-model="cliente.direccion_alias_personalizado" :required="cliente.direccion_alias_tipo === 'Otro'" maxlength="50" placeholder="Ej. Sucursal Centro" class="mt-2 w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-semibold text-slate-700">
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-600 mb-1">Zona de reparto</label>
-                                <select name="zona_reparto_id" x-model="cliente.zona_reparto_id" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-semibold text-slate-700"><option value="">No encuentro mi zona</option>@foreach($sedes as $sede)<optgroup label="{{ $sede->nombre }}">@foreach($sede->zonas as $zona)<option value="{{ $zona->id }}">{{ $zona->nombre }} · {{ $zona->distrito }}{{ $zona->sector ? ' / '.$zona->sector : '' }}</option>@endforeach</optgroup>@endforeach</select>
+                                <select name="zona_reparto_id" x-model="cliente.zona_reparto_id" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-semibold text-slate-700">
+                                    <option value="">No encuentro mi zona</option>@foreach($sedes as $sede)<optgroup label="{{ $sede->nombre }}">@foreach($sede->zonas as $zona)<option value="{{ $zona->id }}">{{ $zona->nombre }} · {{ $zona->distrito }}{{ $zona->sector ? ' / '.$zona->sector : '' }}</option>@endforeach</optgroup>@endforeach
+                                </select>
                                 <p class="mt-1 text-[10px] text-slate-500">La sede, distrito y sector se completan desde la zona.</p>
                                 <input x-cloak x-show="!cliente.zona_reparto_id" name="zona_sugerida" x-model="cliente.zona_sugerida" :required="!cliente.zona_reparto_id && cliente.direccion" maxlength="150" placeholder="Describe tu zona, sector o urbanización" class="mt-2 w-full px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-sm text-slate-700">
                                 <p x-cloak x-show="!cliente.zona_reparto_id" class="mt-1 text-[10px] font-semibold text-amber-700">Se guardará pendiente de clasificación y no podrá usarse para reparto hasta que administración la revise.</p>
@@ -253,7 +273,7 @@
                         </div>
 
                         {{-- SECCIÓN 3: ADMINISTRACIÓN Y COBRANZAS --}}
-                        <div class="bg-teal-50/30 p-4 rounded-2xl border border-teal-100/40 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div x-show="pasoCliente === 3" x-cloak class="bg-teal-50/30 p-4 rounded-2xl border border-teal-100/40 grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div class="sm:col-span-2"><span class="text-xs font-black text-teal-800 uppercase tracking-widest">3. Administración y Finanzas</span></div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-600 mb-1">Condición de Pago *</label>
@@ -291,11 +311,17 @@
                         </div>
 
                         {{-- Acciones del Formulario --}}
-                        <div class="pt-4 border-t border-blue-50 flex justify-end space-x-3">
-                            <button type="button" @click="openModal = false" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl transition-all">
+                        <div class="pt-4 border-t border-blue-50 flex flex-col gap-3 sm:flex-row sm:justify-end">
+                            <button type="button" @click="openModal = false" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl transition-all sm:order-1">
                                 Cerrar Ventana
                             </button>
-                            <button type="submit" class="px-5 py-3 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-black text-sm rounded-xl shadow-lg shadow-blue-100 transition-all">
+                            <button type="button" x-show="pasoCliente > 1" @click="retrocederPasoCliente()" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl transition-all sm:order-2">
+                                Volver
+                            </button>
+                            <button type="button" x-show="pasoCliente < 3" @click="siguientePasoCliente()" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl transition-all sm:order-3">
+                                Continuar
+                            </button>
+                            <button type="submit" x-show="pasoCliente === 3" x-text="editMode ? 'Procesar Cambios' : 'Dar de Alta Cliente'" class="px-5 py-3 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-black text-sm rounded-xl shadow-lg shadow-blue-100 transition-all sm:order-4">
                                 Procesar Cambios
                             </button>
                         </div>

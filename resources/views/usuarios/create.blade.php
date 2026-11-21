@@ -75,7 +75,7 @@
                         class="w-full px-4 py-3 bg-gray-50 border @error('rol') border-red-500 @else border-gray-200 @enderror rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all">
                         <option value="">Selecciona un rol...</option>
                         @foreach($roles as $role)
-                        <option value="{{ $role->name }}" {{ old('rol') == $role->name ? 'selected' : '' }}>{{ ucfirst($role->name) }}</option>
+                        <option value="{{ $role->name }}" {{ old('rol') == $role->name ? 'selected' : '' }}>{{ \App\Support\SystemRoles::visibleName($role) }}</option>
                         @endforeach
                     </select>
                     @error('rol') <span class="text-xs text-red-500 mt-1 block">{{ $message }}</span> @enderror

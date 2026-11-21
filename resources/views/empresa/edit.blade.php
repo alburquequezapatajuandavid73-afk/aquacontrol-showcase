@@ -8,6 +8,10 @@
                 <p class="text-xs text-slate-500 font-semibold mt-1">Configuración fiscal e identidad visual para el panel, la aplicación móvil y los comprobantes</p>
             </div>
             <div class="flex items-center gap-3 self-start md:self-auto">
+                <a href="{{ route('empresa.sedes.index') }}" class="inline-flex items-center rounded-xl border border-sky-200 bg-sky-50 px-4 py-2 text-xs font-black text-sky-800 transition hover:bg-sky-100">
+                    <svg class="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 21h18M5 21V7l7-4 7 4v14M9 10h1m4 0h1M9 14h1m4 0h1M9 18h1m4 0h1"/></svg>
+                    Sucursales y zonas
+                </a>
                 <a href="{{ route('empresa.medios-cobro.edit') }}" class="inline-flex items-center rounded-xl border border-cyan-200 bg-cyan-50 px-4 py-2 text-xs font-black text-cyan-800 transition hover:bg-cyan-100">
                     <svg class="mr-2 h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9V7a5 5 0 00-10 0v2M5 9h14l-1 11H6L5 9z"/></svg>
                     Medios de cobro

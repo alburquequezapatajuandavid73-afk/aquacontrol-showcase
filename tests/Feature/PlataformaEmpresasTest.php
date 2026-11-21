@@ -55,7 +55,7 @@ it('crea una empresa lista para operar con sucursal, catálogo base y administra
     app(EmpresaActual::class)->ejecutarComo($sur->id, function () use ($administrador): void {
         expect(Sede::query()->where('es_principal', true)->value('codigo'))->toBe('SUR-01')
             ->and(CategoriaInsumo::query()->count())->toBe(8)
-            ->and(TipoEnvase::query()->pluck('codigo')->sort()->values()->all())->toBe(['BIDON_13L', 'BIDON_20L'])
+            ->and(TipoEnvase::query()->pluck('codigo')->sort()->values()->all())->toBe(['BIDON_20L'])
             ->and(Inventario::query()->where('slug', 'envases_planta')->exists())->toBeTrue()
             ->and($administrador->sede?->codigo)->toBe('SUR-01');
     });

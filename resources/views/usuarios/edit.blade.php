@@ -7,8 +7,8 @@
         </div>
 
         @php
-            $zonasSeleccionadas = collect(old('zonas_reparto', $usuario->zonasReparto->pluck('id')->all()))->map(fn ($id) => (string) $id)->values();
-            $zonaPrincipal = (string) old('zona_principal_id', optional($usuario->zonasReparto->firstWhere('pivot.prioridad', 'PRINCIPAL'))->id);
+        $zonasSeleccionadas = collect(old('zonas_reparto', $usuario->zonasReparto->pluck('id')->all()))->map(fn ($id) => (string) $id)->values();
+        $zonaPrincipal = (string) old('zona_principal_id', optional($usuario->zonasReparto->firstWhere('pivot.prioridad', 'PRINCIPAL'))->id);
         @endphp
         <form action="{{ route('usuarios.update', $usuario->id) }}" method="POST"
             x-data="{ rol: @js(old('rol', $usuario->roles->first()?->name ?? '')), sede: @js((string) old('sede_id', $usuario->sede_id ?? '')), principal: @js($zonaPrincipal), zonas: @js($zonasSeleccionadas) }"
@@ -66,28 +66,28 @@
                         <option value="">Selecciona un rol...</option>
                         @foreach($roles as $role)
                         <option value="{{ $role->name }}" {{ old('rol', $usuario->roles->first()?->name) == $role->name ? 'selected' : '' }}>
-                            {{ ucfirst($role->name) }}
+                            {{ \App\Support\SystemRoles::visibleName($role) }}
                         </option>
                         @endforeach
                     </select>
                 </div>
 
                 {{-- Contraseña (Opcional en Edición) --}}
-                <div class="bg-blue-50/50 p-4 rounded-xl border border-blue-100 col-span-1 sm:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
+                <div class="col-span-1 mt-2 grid grid-cols-1 gap-4 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50/80 to-white p-5 sm:col-span-2 sm:grid-cols-2">
                     <div class="col-span-1 sm:col-span-2">
-                        <h4 class="text-xs font-bold uppercase text-blue-700 tracking-wider">Modificar Contraseña (Opcional)</h4>
-                        <p class="text-xs text-gray-500 mt-0.5">Deja estos campos vacíos si deseas conservar la contraseña actual.</p>
+                        <h4 class="text-xs font-bold uppercase tracking-wider text-blue-700">Modificar Contraseña (Opcional)</h4>
+                        <p class="mt-0.5 text-xs text-gray-500">Deja estos campos vacíos si deseas conservar la contraseña actual.</p>
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-2">Nueva Contraseña</label>
+                        <label class="mb-2 block text-sm font-semibold text-gray-700">Nueva Contraseña</label>
                         <input type="password" name="password"
-                            class="w-full px-4 py-3 bg-white border @error('password') border-red-500 @else border-gray-200 @enderror rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all">
-                        @error('password') <span class="text-xs text-red-500 mt-1 block">{{ $message }}</span> @enderror
+                            class="w-full rounded-xl border @error('password') border-red-500 @else border-gray-200 @enderror bg-white px-4 py-3 text-sm transition-all focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                        @error('password') <span class="mt-1 block text-xs text-red-500">{{ $message }}</span> @enderror
                     </div>
                     <div>
-                        <label class="block text-sm font-semibold text-gray-700 mb-2">Confirmar Nueva Contraseña</label>
+                        <label class="mb-2 block text-sm font-semibold text-gray-700">Confirmar Nueva Contraseña</label>
                         <input type="password" name="password_confirmation"
-                            class="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none transition-all">
+                            class="w-full rounded-xl border border-gray-200 bg-white px-4 py-3 text-sm transition-all focus:ring-2 focus:ring-blue-500 focus:outline-none">
                     </div>
                 </div>
             </div>

@@ -22,6 +22,41 @@ class Pedido extends Model
 
     public const PAGO_OBSERVADO = 'OBSERVADO';
 
+    public const CANCELACION_PAGO = 'pago_no_verificado';
+
+    public const CANCELACION_TERRITORIO = 'territorio_no_autorizado';
+
+    public const CANCELACION_CLIENTE = 'solicitud_cliente';
+
+    public const CANCELACION_DUPLICADO = 'pedido_duplicado';
+
+    public const CANCELACION_OTRO = 'otro';
+
+    public const CATEGORIAS_CANCELACION = [
+        self::CANCELACION_PAGO,
+        self::CANCELACION_TERRITORIO,
+        self::CANCELACION_CLIENTE,
+        self::CANCELACION_DUPLICADO,
+        self::CANCELACION_OTRO,
+    ];
+
+    /** @return array<string, string> */
+    public static function etiquetasCancelacion(): array
+    {
+        return [
+            self::CANCELACION_PAGO => 'Fraude o pago no verificado',
+            self::CANCELACION_TERRITORIO => 'Territorio no autorizado',
+            self::CANCELACION_CLIENTE => 'Solicitud del cliente',
+            self::CANCELACION_DUPLICADO => 'Pedido duplicado',
+            self::CANCELACION_OTRO => 'Otro motivo',
+        ];
+    }
+
+    public static function etiquetaCancelacion(?string $categoria): string
+    {
+        return self::etiquetasCancelacion()[$categoria ?? ''] ?? 'Otro motivo';
+    }
+
     protected $table = 'pedidos';
 
     protected $fillable = [
@@ -68,6 +103,7 @@ class Pedido extends Model
         'stock_despachado_at',
         'cancelado_at',
         'motivo_cancelacion',
+        'categoria_cancelacion',
         'cobrado_por_user_id',
         'pago_cancelado_at',
         // 'tipo_entrega' eliminado porque ya no se usa

@@ -11,6 +11,7 @@ use App\Http\Controllers\CompraController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeudaClienteController;
 use App\Http\Controllers\EmpresaController;
+use App\Http\Controllers\EmpresaTerritorioController;
 use App\Http\Controllers\InventarioController;
 use App\Http\Controllers\KardexController;
 use App\Http\Controllers\MermaController;
@@ -24,14 +25,15 @@ use App\Http\Controllers\ProduccionController;
 use App\Http\Controllers\ProductoController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\ProveedorController;
-use App\Http\Controllers\RepartoConfiguracionController;
 use App\Http\Controllers\RepartoMapaController;
 use App\Http\Controllers\RolController;
 use App\Http\Controllers\SedeOperativaController;
+use App\Http\Controllers\ActividadController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\VentaController;
 use App\Http\Middleware\ResolverEmpresaActual;
 use App\Http\Middleware\ResolveSedeOperativa;
+use App\Models\Sede;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
@@ -98,6 +100,19 @@ Route::middleware(['auth', 'check.estado', ResolverEmpresaActual::class, Resolve
         Route::get('/empresa/apariencia/sucursales/{sede}', [AparienciaController::class, 'editSucursal'])->name('apariencia.sucursal.edit');
         Route::put('/empresa/apariencia/sucursales/{sede}', [AparienciaController::class, 'updateSucursal'])->name('apariencia.sucursal.update');
         Route::delete('/empresa/apariencia/sucursales/{sede}', [AparienciaController::class, 'destroySucursal'])->name('apariencia.sucursal.destroy');
+    });
+
+    // 🏬 Sucursales y zonas: el territorio de la empresa se define aquí, no en Reparto.
+    // Se admite "modulo delivery" para no bloquear a los perfiles que ya lo gestionaban.
+    Route::middleware(['permission:modulo empresa|modulo delivery'])->group(function (): void {
+        Route::get('/empresa/sucursales', [EmpresaTerritorioController::class, 'index'])->name('empresa.sedes.index');
+        Route::post('/empresa/sucursales', [EmpresaTerritorioController::class, 'storeSede'])->name('empresa.sedes.store');
+        Route::get('/empresa/sucursales/{sede}/zonas', [EmpresaTerritorioController::class, 'showSede'])->whereNumber('sede')->name('empresa.sedes.zonas');
+        Route::put('/empresa/sucursales/{sede}', [EmpresaTerritorioController::class, 'updateSede'])->whereNumber('sede')->name('empresa.sedes.update');
+        Route::patch('/empresa/sucursales/{sede}/estado', [EmpresaTerritorioController::class, 'toggleSede'])->whereNumber('sede')->name('empresa.sedes.estado');
+        Route::post('/empresa/zonas', [EmpresaTerritorioController::class, 'storeZona'])->name('empresa.zonas.store');
+        Route::put('/empresa/zonas/{zona}', [EmpresaTerritorioController::class, 'updateZona'])->whereNumber('zona')->name('empresa.zonas.update');
+        Route::patch('/empresa/zonas/{zona}/estado', [EmpresaTerritorioController::class, 'toggleZona'])->whereNumber('zona')->name('empresa.zonas.estado');
     });
 
     // Grupo protegido para el Administrador (Asistencias)
@@ -206,20 +221,22 @@ Route::middleware(['auth', 'check.estado', ResolverEmpresaActual::class, Resolve
     Route::middleware(['permission:modulo delivery'])->group(function () { // <--- Cambiado a 'modulo delivery'
         Route::get('/pedidos', [PedidoController::class, 'index'])->name('pedidos.index');
         Route::get('/pedidos/panel', [PedidoController::class, 'panel'])->name('pedidos.panel');
+        Route::get('/pedidos/incidencias', [PedidoController::class, 'incidencias'])->name('pedidos.incidencias');
         Route::get('/pedidos/mapa/rutas-activas', RepartoMapaController::class)->name('pedidos.mapa');
         Route::post('/pedidos/asignar-lote', [PedidoController::class, 'asignarLote'])->name('pedidos.asignarLote');
         Route::get('/pedidos/{pedido}/comprobante-pago', [PedidoController::class, 'verComprobantePago'])->name('pedidos.comprobantePago');
         Route::patch('/pedidos/{pedido}/confirmar-comprobante-pago', [PedidoController::class, 'confirmarComprobantePago'])->name('pedidos.confirmarComprobantePago');
         Route::patch('/pedidos/{pedido}/cobertura', [PedidoController::class, 'actualizarCobertura'])->name('pedidos.cobertura');
         Route::patch('/pedidos/{pedido}/cancelar', [PedidoController::class, 'cancelar'])->name('pedidos.cancelar');
-        Route::get('/reparto/configuracion', [RepartoConfiguracionController::class, 'index'])->name('reparto.configuracion');
-        Route::get('/reparto/sedes/{sede}/zonas', [RepartoConfiguracionController::class, 'showSede'])->name('reparto.sedes.zonas');
-        Route::post('/reparto/sedes', [RepartoConfiguracionController::class, 'storeSede'])->name('reparto.sedes.store');
-        Route::put('/reparto/sedes/{sede}', [RepartoConfiguracionController::class, 'updateSede'])->name('reparto.sedes.update');
-        Route::patch('/reparto/sedes/{sede}/estado', [RepartoConfiguracionController::class, 'toggleSede'])->name('reparto.sedes.estado');
-        Route::post('/reparto/zonas', [RepartoConfiguracionController::class, 'storeZona'])->name('reparto.zonas.store');
-        Route::put('/reparto/zonas/{zona}', [RepartoConfiguracionController::class, 'updateZona'])->name('reparto.zonas.update');
-        Route::patch('/reparto/zonas/{zona}/estado', [RepartoConfiguracionController::class, 'toggleZona'])->name('reparto.zonas.estado');
+        // Alias de compatibilidad: el CRUD territorial ahora vive en el módulo Empresa.
+        Route::redirect('/reparto/configuracion', '/empresa/sucursales')->name('reparto.configuracion');
+        Route::get('/reparto/sedes/{sede}/zonas', fn (Sede $sede) => redirect()->route('empresa.sedes.zonas', $sede))->name('reparto.sedes.zonas');
+        Route::post('/reparto/sedes', [EmpresaTerritorioController::class, 'storeSede'])->name('reparto.sedes.store');
+        Route::put('/reparto/sedes/{sede}', [EmpresaTerritorioController::class, 'updateSede'])->name('reparto.sedes.update');
+        Route::patch('/reparto/sedes/{sede}/estado', [EmpresaTerritorioController::class, 'toggleSede'])->name('reparto.sedes.estado');
+        Route::post('/reparto/zonas', [EmpresaTerritorioController::class, 'storeZona'])->name('reparto.zonas.store');
+        Route::put('/reparto/zonas/{zona}', [EmpresaTerritorioController::class, 'updateZona'])->name('reparto.zonas.update');
+        Route::patch('/reparto/zonas/{zona}/estado', [EmpresaTerritorioController::class, 'toggleZona'])->name('reparto.zonas.estado');
     });
 
     // 🤝 MÓDULO DE CLIENTES
@@ -244,6 +261,9 @@ Route::middleware(['auth', 'check.estado', ResolverEmpresaActual::class, Resolve
 
     // 👥 GESTIÓN DE USUARIOS Y PERSONAL
     Route::resource('usuarios', UserController::class)->except(['show'])->middleware('permission:modulo usuarios');
+    Route::get('/actividades', [ActividadController::class, 'index'])
+        ->name('actividades.index')
+        ->middleware('permission:modulo usuarios');
 
     // 👤 PERFIL DE USUARIO LOGUEADO
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');

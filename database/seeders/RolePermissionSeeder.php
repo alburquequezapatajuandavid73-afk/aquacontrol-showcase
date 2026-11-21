@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
 use App\Services\AprovisionamientoEmpresaService;
@@ -12,22 +14,62 @@ class RolePermissionSeeder extends Seeder
 {
     public function run(): void
     {
-        $todos = Permission::query()
+        $guard = 'web';
+
+        $permisosDisponibles = Permission::query()
+            ->where('guard_name', $guard)
             ->whereIn('name', SystemPermissionCatalog::selectableNames())
             ->pluck('name')
             ->all();
-        Role::findOrCreate('SuperAdmin')->syncPermissions($todos);
-        Role::findOrCreate('Jefe de Planta')->syncPermissions([
-            'modulo dashboard', 'modulo produccion', 'modulo inventario', 'modulo compras',
+
+        Role::findOrCreate('SuperAdmin', $guard)->syncPermissions($permisosDisponibles);
+
+        $this->sincronizarInicial('Jefe de Planta', [
+            'modulo dashboard',
+            'modulo produccion',
+            'modulo inventario',
+            'modulo compras',
             'ajustar inventario',
         ]);
-        Role::findOrCreate('Almacenero')->syncPermissions([
-            'modulo dashboard', 'modulo inventario', 'modulo compras', 'ajustar inventario',
+
+        $this->sincronizarInicial('Almacenero', [
+            'modulo dashboard',
+            'modulo inventario',
+            'modulo compras',
+            'ajustar inventario',
         ]);
-        Role::findOrCreate('Cajero/Vendedor')->syncPermissions([
-            'modulo dashboard', 'modulo clientes', 'modulo ventas', 'registrar cobranzas',
+
+        $this->sincronizarInicial('Cajero/Vendedor', [
+            'modulo dashboard',
+            'modulo clientes',
+            'modulo ventas',
+            'registrar cobranzas',
         ]);
-        Role::findOrCreate('Repartidor')->syncPermissions(['modulo dashboard', 'modulo delivery']);
+
+        $this->sincronizarInicial('Repartidor', [
+            'modulo dashboard',
+            'modulo delivery',
+        ]);
+
+        // Estos métodos deben crear/actualizar cada rol con syncPermissions,
+        // incluyendo el permiso "alcance sucursal" para el Administrador de sucursal.
+        AprovisionamientoEmpresaService::rolAdministradorSucursal();
         AprovisionamientoEmpresaService::rolAdministradorEmpresa();
+    }
+
+    /**
+     * Siembra los permisos canónicos solo la primera vez que el rol existe.
+     * Después, el SuperAdmin puede ajustarlos desde el módulo de roles sin que
+     * una nueva ejecución del seeder los sobrescriba.
+     *
+     * @param  list<string>  $permisos
+     */
+    private function sincronizarInicial(string $nombre, array $permisos): void
+    {
+        $role = Role::findOrCreate($nombre, 'web');
+
+        if ($role->permissions()->doesntExist()) {
+            $role->syncPermissions($permisos);
+        }
     }
 }

@@ -1,6 +1,16 @@
 <x-app-layout>
     <div class="max-w-6xl mx-auto my-8 p-4 space-y-6">
 
+        @if(session('success'))
+            <div class="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm font-bold text-emerald-800" role="status">{{ session('success') }}</div>
+        @endif
+        @if(session('error'))
+            <div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800" role="alert">{{ session('error') }}</div>
+        @endif
+        @if(session('warning'))
+            <div class="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-800" role="alert">{{ session('warning') }}</div>
+        @endif
+
         {{-- Header con acciones unificado --}}
         <div class="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
             <div>
@@ -16,7 +26,39 @@
             </a>
         </div>
 
+        {{-- Aviso de gobierno del catálogo --}}
+        <div class="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900" role="note">
+            <p class="font-bold">El SuperAdmin administra los permisos del sistema.</p>
+            <p class="mt-1 text-blue-800">
+                El catálogo de roles es compartido entre todas las empresas: los administradores de empresa y de
+                sucursal solo asignan roles existentes a su equipo, nunca crean ni modifican permisos.
+            </p>
+        </div>
 
+        {{-- Catálogo de módulos habilitables para roles personalizados --}}
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="px-6 py-4 border-b border-gray-100">
+                <h2 class="text-base font-bold text-slate-800">Catálogo de módulos</h2>
+                <p class="mt-1 text-sm text-slate-500">Módulos habilitables para los roles personalizados. El rol SuperAdmin conserva el control total del catálogo compartido.</p>
+            </div>
+            <div class="grid grid-cols-1 gap-6 p-6 sm:grid-cols-2">
+                @foreach($permissionCatalog::selectableGroups() as $groupName => $group)
+                    <section class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
+                        <h3 class="text-sm font-extrabold text-slate-800">{{ $groupName }}</h3>
+                        <ul class="mt-2 space-y-1.5">
+                            @foreach($group['permissions'] as $permissionName => $permission)
+                                <li class="text-sm text-slate-600">
+                                    <span class="font-bold text-slate-800">{{ $permission['label'] }}</span>
+                                    @if($permissionName === 'modulo roles')
+                                        <span class="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">Solo SuperAdmin</span>
+                                    @endif
+                                </li>
+                            @endforeach
+                        </ul>
+                    </section>
+                @endforeach
+            </div>
+        </div>
 
         {{-- Tabla de roles --}}
         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
@@ -30,9 +72,8 @@
                             <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
                                 Rol
                             </th>
-                            <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">
-                                Módulos / Permisos Permitidos
-                            </th>
+                            
+                            
                             <th scope="col" class="px-6 py-4 text-center text-xs font-semibold text-gray-600 uppercase tracking-wider w-32">
                                 Usuarios
                             </th>
@@ -44,6 +85,10 @@
                     </thead>
                     <tbody class="divide-y divide-gray-100">
                         @foreach($roles as $rol)
+                        @php
+                            $systemRole = $systemRoles[$rol->name] ?? null;
+                            $esRaiz = $rol->name === \App\Support\SystemRoles::PLATAFORMA;
+                        @endphp
                         <tr class="hover:bg-gray-50 transition-colors duration-200">
                             <td class="px-6 py-4 whitespace-nowrap font-mono font-semibold text-sm text-gray-400">
                                 {{ $loop->iteration }}
@@ -56,33 +101,27 @@
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path>
                                         </svg>
                                     </div>
-                                    <span class="font-semibold text-sm text-gray-800 uppercase tracking-wide">{{ $rol->name }}</span>
+                                    <span class="min-w-0">
+                                        <span class="block font-semibold text-sm text-gray-800 uppercase tracking-wide">{{ \App\Support\SystemRoles::visibleName($rol) }}</span>
+                                        @if(\App\Support\SystemRoles::visibleName($rol) !== $rol->name)
+                                            <span class="mt-0.5 block text-[11px] text-slate-400">Clave interna: {{ $rol->name }}</span>
+                                        @endif
+                                        @if($systemRole)
+                                            <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-600">
+                                                Sistema · {{ $systemRole['scope'] }}
+                                            </span>
+                                        @else
+                                            <span class="mt-1 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">
+                                                Personalizado · Solo SuperAdmin lo asigna
+                                            </span>
+                                        @endif
+                                    </span>
                                 </div>
                             </td>
 
-                            <td class="px-6 py-4">
-                                @php
-                                    $permisosVisibles = $rol->permissions->filter(
-                                        fn ($permiso) => ($permissionCatalog::find($permiso->name)['active'] ?? false)
-                                    );
-                                @endphp
-                                <div class="flex flex-wrap gap-1.5">
-                                    @forelse($permisosVisibles->take(4) as $permiso)
-                                    @php $permissionMeta = $permissionCatalog::find($permiso->name); @endphp
-                                    <span class="inline-flex items-center rounded-full border border-blue-100/70 bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-                                        {{ $permissionCatalog::label($permiso->name) }}
-                                    </span>
-                                    @empty
-                                    <span class="text-xs text-gray-400 italic">Sin accesos configurados</span>
-                                    @endforelse
+                            
 
-                                    @if($permisosVisibles->count() > 4)
-                                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-gray-100 text-gray-600">
-                                        +{{ $permisosVisibles->count() - 4 }} más
-                                    </span>
-                                    @endif
-                                </div>
-                            </td>
+                            
 
                             <td class="px-6 py-4 whitespace-nowrap text-center">
                                 <span class="inline-flex items-center px-2.5 py-1 rounded-xl text-xs font-bold bg-gray-50 text-gray-700 border border-gray-200">
@@ -113,15 +152,18 @@
                                         </svg>
                                     </a>
 
-                                    {{-- Editar --}}
+                                    {{-- Editar: disponible para roles personalizados y del sistema, salvo la raíz --}}
+                                    @unless($esRaiz)
                                     <a href="{{ route('roles.edit', $rol) }}" class="p-2 text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded-xl transition-all" title="Editar Permisos">
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                                         </svg>
                                     </a>
+                                    @endunless
 
-                                    {{-- Habilitar / Deshabilitar Rol --}}
-                                    <form action="{{ route('roles.destroy', $rol) }}" method="POST" class="inline-block" onsubmit="return confirm('¿Estás seguro de modificar el estado operativo de este rol?');">
+                                    {{-- Habilitar / Deshabilitar Rol (solo roles personalizados) --}}
+                                    @unless($systemRole)
+                                    <form action="{{ route('roles.destroy', $rol) }}" method="POST" class="inline-block" onsubmit="return confirm('¿Estás seguro de modificar el estado operativo de este rol? Solo se permite si no tiene usuarios activos.');">
                                         @csrf
                                         @method('DELETE')
 
@@ -142,6 +184,11 @@
                                             @endif
                                         </button>
                                     </form>
+                                    @else
+                                    <span class="inline-flex items-center rounded-xl bg-slate-50 px-2.5 py-1 text-[11px] font-bold text-slate-500" title="{{ $esRaiz ? 'Rol raíz: solo lectura' : 'El estado de los roles del sistema está bloqueado' }}">
+                                        {{ $esRaiz ? 'Solo lectura' : 'Estado bloqueado' }}
+                                    </span>
+                                    @endunless
                                 </div>
                             </td>
                         </tr>

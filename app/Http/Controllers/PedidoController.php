@@ -8,6 +8,7 @@ use App\Exceptions\StockInsuficienteException;
 use App\Http\Requests\StorePedidoMovilRequest;
 use App\Models\Cliente;
 use App\Models\ClienteDireccion;
+use App\Models\IncidenciaReparto;
 use App\Models\MedioPagoEmpresa;
 use App\Models\Pedido;
 use App\Models\Sede;
@@ -15,6 +16,7 @@ use App\Models\User;
 use App\Models\ZonaReparto;
 use App\Services\ClasificacionTerritorialService;
 use App\Services\DeliveryService;
+use App\Services\HistorialIncidenciasService;
 use App\Services\MediosCobroDisponiblesService;
 use App\Services\PedidoService;
 use App\Services\PlanificacionRepartoService;
@@ -47,11 +49,14 @@ final class PedidoController extends Controller
         private readonly ClasificacionTerritorialService $territorios,
         private readonly MediosCobroDisponiblesService $mediosCobro,
         private readonly VerificacionPagoPedidoService $verificacionesPago,
+        private readonly HistorialIncidenciasService $historialIncidencias,
     ) {}
 
     public function index(Request $request)
     {
         $sedeOperativa = $this->sedesOperativas->resolverDesdeRequest($request);
+        $actor = $request->user();
+        $sedeFiltro = $actor instanceof User ? $this->sedesOperativas->sedeFiltro($actor) : null;
         $filtros = $request->validate([
             'estado' => ['nullable', 'in:pendiente,reprogramacion_pendiente,asignado,en_ruta,entregado,con_incidencia,cancelado'],
             'vista' => ['nullable', Rule::in(['mapa'])],
@@ -97,6 +102,10 @@ final class PedidoController extends Controller
             ->when(isset($filtros['sede_id']), fn($q) => $q->where('sede_id', $filtros['sede_id']))
             ->when(isset($filtros['zona_id']), fn($q) => $q->where('zona_reparto_id', $filtros['zona_id']));
 
+        if ($actor instanceof User) {
+            $query = $this->sedesOperativas->aplicarAlcance($query, $actor);
+        }
+
         if ($repartidorSeleccionado && in_array($estadoActual, [DeliveryService::PENDIENTE, DeliveryService::REPROGRAMACION_PENDIENTE], true)) {
             $zonasIds = $repartidorSeleccionado->zonasReparto
                 ->sortBy(fn(ZonaReparto $zona): int => $zona->pivot->prioridad === 'PRINCIPAL' ? 0 : 1)
@@ -138,33 +147,52 @@ final class PedidoController extends Controller
             $sugerencias = $this->planificacion->sugerencias($ordenados, $repartidorSeleccionado, $unidadesComprometidas);
             $resumenPlanificacion = $this->planificacion->resumen($ordenados, $repartidorSeleccionado, $unidadesComprometidas);
         }
-        $conteos = Pedido::query()->selectRaw('estado_entrega, COUNT(*) as total')->groupBy('estado_entrega')->pluck('total', 'estado_entrega');
+        $conteosQuery = Pedido::query();
+        if ($actor instanceof User) {
+            $conteosQuery = $this->sedesOperativas->aplicarAlcance($conteosQuery, $actor);
+        }
+        $conteos = $conteosQuery->selectRaw('estado_entrega, COUNT(*) as total')->groupBy('estado_entrega')->pluck('total', 'estado_entrega');
         // El resumen global muestra las entregas del día sin perder el total histórico.
-        $conteos['entregado_hoy'] = Pedido::query()
-            ->where('estado_entrega', DeliveryService::ENTREGADO)
+        $entregadosHoyQuery = Pedido::query()->where('estado_entrega', DeliveryService::ENTREGADO);
+        if ($actor instanceof User) {
+            $entregadosHoyQuery = $this->sedesOperativas->aplicarAlcance($entregadosHoyQuery, $actor);
+        }
+        $conteos['entregado_hoy'] = $entregadosHoyQuery
             ->where(function ($query): void {
                 $query->whereDate('updated_at', today())
                     ->orWhereHas('delivery', fn($delivery) => $delivery->whereDate('hora_entrega', today()));
             })
             ->count();
-        $sedes = Sede::query()->where('activo', true)->with(['zonas' => fn($q) => $q->where('activo', true)->orderBy('nombre')])->orderBy('nombre')->get();
+        $sedesQuery = Sede::query()->where('activo', true);
+        if ($actor instanceof User) {
+            $sedesQuery = $this->sedesOperativas->limitarSedes($sedesQuery, $actor);
+        }
+        $sedes = $sedesQuery->with(['zonas' => fn($q) => $q->where('activo', true)->orderBy('nombre')])->orderBy('nombre')->get();
         $sedeFiltroId = $filtros['sede_id'] ?? null;
 
         if (filled($sedeFiltroId)) {
-            $sedeFiltro = $sedes->firstWhere(
+            $sedeSeleccionada = $sedes->firstWhere(
                 'id',
                 (int) $sedeFiltroId
             );
 
-            $zonas = $sedeFiltro?->zonas ?? collect();
+            $zonas = $sedeSeleccionada?->zonas ?? collect();
         } else {
             $zonas = $sedes->flatMap->zonas->values();
         }
-        $repartidores = User::query()->role('Repartidor')->where('estado', true)
+        $repartidoresQuery = User::query()->role('Repartidor')->where('estado', true);
+        if ($actor instanceof User) {
+            $repartidoresQuery = $this->sedesOperativas->aplicarAlcance($repartidoresQuery, $actor, 'sede_id');
+        }
+        $repartidores = $repartidoresQuery
             ->with(['sede', 'zonasReparto', 'lotePendiente.entregas.pedido.detalles', 'loteEnRuta'])
             ->withCount(['lotesReparto as carga_activa' => fn($q) => $q->whereIn('estado', ['asignado', 'en_ruta'])])
             ->orderBy('usuario')->get();
-        $repartidoresDisponibles = User::query()->disponiblesParaReparto()
+        $repartidoresDisponiblesQuery = User::query()->disponiblesParaReparto();
+        if ($actor instanceof User) {
+            $repartidoresDisponiblesQuery = $this->sedesOperativas->aplicarAlcance($repartidoresDisponiblesQuery, $actor, 'sede_id');
+        }
+        $repartidoresDisponibles = $repartidoresDisponiblesQuery
             ->with(['sede', 'zonasReparto', 'lotePendiente.entregas.pedido.detalles', 'loteEnRuta'])
             ->orderBy('usuario')->get()
             // "Disponible" ahora significa que puede recibir pedidos: no salió a
@@ -172,7 +200,7 @@ final class PedidoController extends Controller
             ->filter(fn (User $repartidor): bool => ($repartidor->cupoRestante() ?? 1) > 0)
             ->values();
         $repartidoresLibres = $repartidoresDisponibles;
-        $resumenOperativo = $this->resumenPendientes->obtener();
+        $resumenOperativo = $this->resumenPendientes->obtener($sedeFiltro);
 
         return view('pedidos.index', compact('pedidos', 'estadoActual', 'repartidores', 'repartidoresDisponibles', 'repartidoresLibres', 'repartidorSeleccionado', 'sedes', 'zonas', 'conteos', 'buscar', 'filtros', 'clasificacionesPedidos', 'compatiblesPlanificacion', 'sugerencias', 'resumenPlanificacion', 'resumenOperativo', 'sedeOperativa', 'vistaMapa', 'unidadesComprometidas'));
     }
@@ -184,6 +212,8 @@ final class PedidoController extends Controller
     public function panel(Request $request)
     {
         $sedeOperativa = $this->sedesOperativas->resolverDesdeRequest($request);
+        $actor = $request->user();
+        $sedeFiltro = $actor instanceof User ? $this->sedesOperativas->sedeFiltro($actor) : null;
         $filtros = $request->validate([
             'buscar' => ['nullable', 'string', 'max:100'],
             'sede_id' => ['nullable', 'integer', 'exists:sedes,id'],
@@ -205,6 +235,10 @@ final class PedidoController extends Controller
                 });
             })
             ->when(filled($sedeId), fn($query) => $query->where('sede_id', $sedeId));
+
+        if ($actor instanceof User) {
+            $base = $this->sedesOperativas->aplicarAlcance($base, $actor);
+        }
 
         // Un límite por bandeja mantiene la vista rápida y deja la exploración
         // completa en la bandeja detallada de cada estado.
@@ -240,17 +274,29 @@ final class PedidoController extends Controller
             ->limit($limitePorBandeja)
             ->get();
 
-        $conteos = Pedido::query()->selectRaw('estado_entrega, COUNT(*) as total')->groupBy('estado_entrega')->pluck('total', 'estado_entrega');
-        $conteos['entregado_hoy'] = Pedido::query()
-            ->where('estado_entrega', DeliveryService::ENTREGADO)
+        $conteosQuery = Pedido::query();
+        if ($actor instanceof User) {
+            $conteosQuery = $this->sedesOperativas->aplicarAlcance($conteosQuery, $actor);
+        }
+        $conteos = $conteosQuery->selectRaw('estado_entrega, COUNT(*) as total')->groupBy('estado_entrega')->pluck('total', 'estado_entrega');
+        $entregadosHoyQuery = Pedido::query()->where('estado_entrega', DeliveryService::ENTREGADO);
+        if ($actor instanceof User) {
+            $entregadosHoyQuery = $this->sedesOperativas->aplicarAlcance($entregadosHoyQuery, $actor);
+        }
+        $conteos['entregado_hoy'] = $entregadosHoyQuery
             ->where(function ($query): void {
                 $query->whereDate('updated_at', today())
                     ->orWhereHas('delivery', fn($delivery) => $delivery->whereDate('hora_entrega', today()));
             })
             ->count();
 
-        $resumenOperativo = $this->resumenPendientes->obtener();
-        $sedes = Sede::query()->where('activo', true)->orderBy('nombre')->get();
+        $resumenOperativo = $this->resumenPendientes->obtener($sedeFiltro);
+        $sedesQuery = Sede::query()->where('activo', true);
+        if ($actor instanceof User) {
+            $sedesQuery = $this->sedesOperativas->limitarSedes($sedesQuery, $actor);
+        }
+        $sedes = $sedesQuery->orderBy('nombre')->get();
+        $resumenIncidencias = $this->historialIncidencias->resumenHoy($sedeFiltro);
 
         return view('pedidos.panel', compact(
             'pedidosPorEstado',
@@ -263,7 +309,35 @@ final class PedidoController extends Controller
             'buscar',
             'filtros',
             'limitePorBandeja',
+            'resumenIncidencias',
         ));
+    }
+
+    /**
+     * Historial unificado: incidencias de reparto + pedidos descartados por
+     * pago, territorio u otra causa, con filtros por día y origen.
+     */
+    public function incidencias(Request $request)
+    {
+        $filtros = $request->validate([
+            'dia' => ['nullable', Rule::in(['hoy', 'anteriores', 'todos'])],
+            'origen' => ['nullable', Rule::in(['todos', 'reparto', 'cancelados'])],
+            'tipo' => ['nullable', 'string', Rule::in(array_merge(
+                ['todos'],
+                IncidenciaReparto::TIPOS,
+                Pedido::CATEGORIAS_CANCELACION,
+            ))],
+        ]);
+        $filtros = [
+            'dia' => $filtros['dia'] ?? 'hoy',
+            'origen' => $filtros['origen'] ?? 'todos',
+            'tipo' => $filtros['tipo'] ?? 'todos',
+        ];
+
+        $eventos = $this->historialIncidencias->paginar($filtros, $this->sedeFiltroDe($request));
+        $resumen = $this->historialIncidencias->resumenHoy($this->sedeFiltroDe($request));
+
+        return view('pedidos.incidencias', compact('eventos', 'filtros', 'resumen'));
     }
 
     /** API Flutter: el cliente y todos los importes se resuelven exclusivamente en servidor. */
@@ -440,6 +514,21 @@ final class PedidoController extends Controller
         ]);
 
         $repartidor = User::query()->findOrFail($data['repartidor_id']);
+        $sedeFiltro = $this->sedeFiltroDe($request);
+        if ($sedeFiltro !== null) {
+            abort_if(
+                $sedeFiltro <= 0,
+                403,
+                'Su cuenta no tiene una sucursal activa asignada.',
+            );
+            abort_unless((int) $repartidor->sede_id === $sedeFiltro, 403, 'El repartidor no pertenece a su sucursal.');
+            $ajenos = Pedido::query()
+                ->whereIn('id', $data['pedidos'])
+                ->where(fn ($query) => $query->where('sede_id', '!=', $sedeFiltro)->orWhereNull('sede_id'))
+                ->exists();
+            abort_if($ajenos, 403, 'Uno o más pedidos no pertenecen a su sucursal.');
+        }
+
         $lote = $this->delivery->asignarLote(
             $data['pedidos'],
             (int) $data['repartidor_id'],
@@ -459,11 +548,13 @@ final class PedidoController extends Controller
 
     public function actualizarCobertura(Request $request, Pedido $pedido): RedirectResponse
     {
+        $this->sedesOperativas->autorizarSedeDe($request->user(), $pedido->sede_id);
         abort_unless(in_array($pedido->estado_entrega, [DeliveryService::PENDIENTE, DeliveryService::REPROGRAMACION_PENDIENTE], true), 422, 'Solo se puede reclasificar un pedido pendiente.');
         $data = $request->validate([
             'zona_reparto_id' => ['required', 'integer', Rule::exists('zonas_reparto', 'id')->where('activo', true)],
         ]);
         $zona = ZonaReparto::query()->with('sede')->where('activo', true)->findOrFail($data['zona_reparto_id']);
+        $this->sedesOperativas->autorizarSedeDe($request->user(), $zona->sede_id);
         $this->territorios->reclasificarPedido($pedido, $zona, $request->user()?->getKey());
 
         return back()->with('success', "{$pedido->codigo_comprobante} clasificado en {$zona->nombre}.");
@@ -471,13 +562,16 @@ final class PedidoController extends Controller
 
     public function cancelar(Request $request, Pedido $pedido): RedirectResponse
     {
+        $this->sedesOperativas->autorizarSedeDe($request->user(), $pedido->sede_id);
         $data = $request->validate([
             'motivo_cancelacion' => ['required', 'string', 'min:10', 'max:500'],
+            'categoria_cancelacion' => ['nullable', Rule::in(Pedido::CATEGORIAS_CANCELACION)],
         ]);
         $this->pedidos->cancelar(
             $pedido,
             (int) $request->user()->getKey(),
             $data['motivo_cancelacion'],
+            $data['categoria_cancelacion'] ?? null,
         );
 
         return redirect()->route('pedidos.index', ['estado' => DeliveryService::PENDIENTE])
@@ -485,8 +579,9 @@ final class PedidoController extends Controller
     }
 
     /** Muestra la evidencia desde el disco privado solo a personal de reparto autorizado. */
-    public function verComprobantePago(Pedido $pedido): BinaryFileResponse
+    public function verComprobantePago(Request $request, Pedido $pedido): BinaryFileResponse
     {
+        $this->sedesOperativas->autorizarSedeDe($request->user(), $pedido->sede_id);
         $ruta = (string) $pedido->comprobante_pago_path;
         // La ruta solo nace desde StorePedidoMovilRequest y se persiste en el
         // disco privado. La autorización de este endpoint se resuelve por el
@@ -503,8 +598,19 @@ final class PedidoController extends Controller
 
     public function confirmarComprobantePago(Request $request, Pedido $pedido): RedirectResponse
     {
+        $this->sedesOperativas->autorizarSedeDe($request->user(), $pedido->sede_id);
         $this->verificacionesPago->confirmar($pedido, (int) $request->user()->getKey());
 
         return back()->with('success', "Comprobante de {$pedido->codigo_comprobante} confirmado. Ya puede planificarse si su destino es válido.");
+    }
+
+    /** Filtro de sede del usuario web: null sin restricción, id propio o -1 sin sucursal activa. */
+    private function sedeFiltroDe(Request $request): ?int
+    {
+        $actor = $request->user();
+
+        return $actor instanceof User
+            ? $this->sedesOperativas->sedeFiltro($actor)
+            : null;
     }
 }

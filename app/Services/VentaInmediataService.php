@@ -107,8 +107,12 @@ final class VentaInmediataService
                         'SALIDA_ENVASE',
                     );
 
-                    $clienteBloqueado = Cliente::query()->lockForUpdate()->findOrFail($cliente->getKey());
-                    $this->envases->ajustarCustodiaCliente($clienteBloqueado, $tipoEnvaseId, $cantidadEnvases);
+                    // Los envases descartables salen de la planta pero no generan
+                    // custodia: el cliente no los devuelve.
+                    if ($this->envases->generaCustodia($tipoEnvaseId)) {
+                        $clienteBloqueado = Cliente::query()->lockForUpdate()->findOrFail($cliente->getKey());
+                        $this->envases->ajustarCustodiaCliente($clienteBloqueado, $tipoEnvaseId, $cantidadEnvases);
+                    }
                     MovimientoEnvase::create([
                         'tipo_envase_id' => $tipoEnvaseId,
                         'cliente_id' => $cliente->getKey(),
@@ -186,6 +190,17 @@ final class VentaInmediataService
                     .MetodoPago::etiqueta($datos['metodo_pago'], $datos['pasarela_pago'])
                     ."); canal planta; responsable #{$actor->getKey()}",
                 (int) $actor->getKey(),
+                (int) $caja->sede_id,
+                Venta::class,
+                (int) $venta->id,
+                null,
+                [
+                    'total' => $total,
+                    'serie' => $serie,
+                    'correlativo' => $correlativo,
+                    'metodo_pago' => $datos['metodo_pago'],
+                    'estadoVenta' => $venta->estadoVenta,
+                ],
             );
 
             return [
@@ -199,8 +214,14 @@ final class VentaInmediataService
     /** @return array{Cliente, bool} */
     private function resolverCliente(array $datos, User $actor): array
     {
+        $sedeId = isset($datos['sede_id']) && $datos['sede_id'] !== null ? (int) $datos['sede_id'] : null;
+
         if (! $datos['is_express']) {
-            $cliente = Cliente::query()->where('estado', true)->lockForUpdate()->findOrFail((int) $datos['cliente_id']);
+            $cliente = Cliente::query()
+                ->where('estado', true)
+                ->when($sedeId !== null, fn ($query) => $query->where('sede_id', $sedeId))
+                ->lockForUpdate()
+                ->findOrFail((int) $datos['cliente_id']);
 
             return [$cliente, false];
         }
@@ -214,6 +235,7 @@ final class VentaInmediataService
             'email' => $email !== '' ? $email : null,
             'direccion' => null,
             'referencia' => null,
+            'sede_id' => $sedeId,
             'estado' => true,
             'password' => Str::random(64),
             'acceso_app_estado' => Cliente::ACCESO_PENDIENTE,
@@ -226,6 +248,11 @@ final class VentaInmediataService
             'Nuevo cliente express',
             "{$cliente->nombre} fue registrado durante una operación comercial",
             (int) $actor->getKey(),
+            $cliente->sede_id !== null ? (int) $cliente->sede_id : null,
+            Cliente::class,
+            (int) $cliente->id,
+            null,
+            ['tipo_cliente' => $cliente->tipo_cliente, 'sede_id' => $cliente->sede_id],
         );
 
         return [$cliente, true];

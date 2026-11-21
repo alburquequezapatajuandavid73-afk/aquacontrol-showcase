@@ -13,7 +13,9 @@ use App\Models\MovimientoEnvase;
 use App\Models\OperacionIdempotente;
 use App\Models\Pedido;
 use App\Models\Sede;
+use App\Models\User;
 use App\Models\Venta;
+use App\Models\ZonaReparto;
 use App\Services\AccesoComercialService;
 use App\Services\CierreCajaService;
 use App\Services\ClasificacionTerritorialService;
@@ -243,14 +245,21 @@ class VentaController extends Controller
 
         $tarifaActiva = $this->precioService->configuracionVigente(true);
 
-        $clientes = Cliente::orderBy('nombre', 'asc')->get();
+        $clientesQuery = Cliente::query();
+        $sedesQuery = Sede::query()->where('activo', true);
+        $actor = $request->user();
+        if ($actor instanceof User) {
+            $clientesQuery = $this->sedesOperativas->aplicarAlcance($clientesQuery, $actor);
+            $sedesQuery = $this->sedesOperativas->limitarSedes($sedesQuery, $actor);
+        }
+        $clientes = $clientesQuery->orderBy('nombre', 'asc')->get();
 
         $productos = $this->stockDisponible->anexarDisponibilidad(
             $this->precioService->productosVendibles('planta')
         );
         $productos->loadMissing('categoria');
 
-        $sedes = Sede::query()->where('activo', true)
+        $sedes = $sedesQuery
             ->with(['zonas' => fn ($q) => $q->where('activo', true)->orderBy('nombre')])
             ->orderBy('nombre')->get();
         $sedeOperativa = $this->sedesOperativas->resolverDesdeRequest($request);
@@ -417,6 +426,11 @@ class VentaController extends Controller
             abort(401, 'La venta requiere un usuario responsable autenticado.');
         }
 
+        $sedeAlcance = $this->validarAlcanceComercial($request);
+        if ($sedeAlcance !== null) {
+            $request->attributes->set('venta_sede_alcance', $sedeAlcance);
+        }
+
         $claveOperacion = (string) ($request->input('operation_uuid') ?: Str::uuid());
         $request->merge(['operation_uuid' => $claveOperacion]);
 
@@ -497,6 +511,7 @@ class VentaController extends Controller
                 'express_dni' => $request->input('express_dni'),
                 'express_telefono' => $request->input('express_telefono'),
                 'express_email' => $request->input('express_email'),
+                'sede_id' => $sedeAlcance,
                 'tipo_comprobante' => $request->input('tipo_comprobante', 'NOTA_VENTA'),
                 'formato_comprobante' => $request->input('formato_comprobante', FormatoComprobante::TICKET_80MM),
                 'tipo_entrega' => 'planta',
@@ -644,8 +659,50 @@ class VentaController extends Controller
         ];
     }
 
+    /**
+     * Comprueba que la operación comercial no cruce sucursales. Devuelve la
+     * sede que debe forzarse (clientes express) o null cuando el usuario tiene
+     * visión consolidada.
+     */
+    private function validarAlcanceComercial(Request $request): ?int
+    {
+        $actor = $request->user();
+        $sedeFiltro = $actor instanceof User ? $this->sedesOperativas->sedeFiltro($actor) : null;
+        if ($sedeFiltro === null) {
+            return null;
+        }
+
+        if ($sedeFiltro <= 0) {
+            throw ValidationException::withMessages([
+                'cliente_id' => 'Su cuenta no tiene una sucursal activa asignada.',
+            ]);
+        }
+
+        if (! $request->boolean('is_express')) {
+            $cliente = Cliente::query()->where('estado', true)->find((int) $request->input('cliente_id'));
+            if (! $cliente || (int) $cliente->sede_id !== $sedeFiltro) {
+                throw ValidationException::withMessages([
+                    'cliente_id' => 'El cliente seleccionado no pertenece a su sucursal.',
+                ]);
+            }
+        }
+
+        $zonaId = $request->integer('zona_reparto_id') ?: null;
+        if ($zonaId !== null
+            && ! ZonaReparto::query()->whereKey($zonaId)->where('sede_id', $sedeFiltro)->exists()) {
+            throw ValidationException::withMessages([
+                'zona_reparto_id' => 'La zona seleccionada pertenece a otra sucursal.',
+            ]);
+        }
+
+        return $sedeFiltro;
+    }
+
     private function resolverClienteId(Request $request, int $usuarioId): int
     {
+        $sedeAlcance = $request->attributes->get('venta_sede_alcance');
+        $sedeAlcance = is_numeric($sedeAlcance) ? (int) $sedeAlcance : null;
+
         if ($request->boolean('is_express')) {
             $email = mb_strtolower(trim((string) $request->input('express_email')));
             $nuevoCliente = Cliente::create([
@@ -656,6 +713,7 @@ class VentaController extends Controller
                 'email' => $email !== '' ? $email : null,
                 'direccion' => null,
                 'referencia' => null,
+                'sede_id' => $sedeAlcance,
                 'estado' => true,
                 'password' => Str::random(64),
                 'acceso_app_estado' => Cliente::ACCESO_PENDIENTE,
@@ -669,11 +727,17 @@ class VentaController extends Controller
                 'Nuevo cliente express',
                 "{$nuevoCliente->nombre} fue registrado durante una operación comercial",
                 $usuarioId,
+                $nuevoCliente->sede_id !== null ? (int) $nuevoCliente->sede_id : null,
+                Cliente::class,
+                (int) $nuevoCliente->id,
+                null,
+                ['tipo_cliente' => $nuevoCliente->tipo_cliente, 'sede_id' => $nuevoCliente->sede_id],
             );
 
             $clienteId = (int) $nuevoCliente->id;
         } else {
             $clienteId = (int) Cliente::query()->where('estado', true)
+                ->when($sedeAlcance !== null, fn ($query) => $query->where('sede_id', $sedeAlcance))
                 ->findOrFail((int) $request->input('cliente_id'))->id;
         }
 
@@ -748,6 +812,10 @@ class VentaController extends Controller
                 'cierre_caja',
                 'Apertura de caja',
                 "Caja #{$caja->id} de {$sede->nombre}, turno {$data['turno']}, abierta con S/ {$data['monto_inicial']} por {$usuario->usuario}.",
+                sedeId: (int) $sede->getKey(),
+                sujetoType: CierreCaja::class,
+                sujetoId: (int) $caja->id,
+                nuevos: ['estado' => 'ABIERTO', 'turno' => $data['turno'], 'monto_inicial' => (float) $data['monto_inicial']],
             );
         } catch (RuntimeException $exception) {
             return back()->withInput()->with('error', $exception->getMessage());
@@ -811,34 +879,55 @@ class VentaController extends Controller
                 ->map(fn ($detalles) => (int) $detalles->sum(fn ($detalle): float => (float) $detalle->cantidad * ($detalle->producto?->cantidadEnvasesPorUnidad() ?? 0)))
                 ->filter();
             foreach ($envasesPorTipo as $tipoOriginal => $envases) {
-                $tipoEnvaseId = $tipoOriginal ?: $this->envaseService->tipoPredeterminado()->id;
+                $tipoEnvaseId = (int) ($tipoOriginal ?: $this->envaseService->tipoPredeterminado()->id);
                 $cliente = Cliente::lockForUpdate()->findOrFail($venta->cliente_id);
-                $saldoTipo = (int) $cliente->envasesPorTipo()->where('tipo_envase_id', $tipoEnvaseId)->value('cantidad');
-                $retorno = min($envases, $saldoTipo);
-                if ($retorno > 0) {
-                    $this->envaseService->ajustarCustodiaCliente($cliente, (int) $tipoEnvaseId, -$retorno);
-                    $planta = $this->envaseService->inventarioPlanta((int) $tipoEnvaseId);
-                    $this->loteInventarioService->registrarIngresoConLote(
-                        $planta,
-                        $retorno,
-                        "Reversión de envases por anulación de venta #{$venta->id}",
-                        'ANULACION-VENTA-'.$venta->id.'-'.now()->format('YmdHisv'),
-                        (int) $request->user()->getKey(),
-                        (float) $planta->precio_unitario,
-                        'ENTREGA',
-                        'VENTA',
-                        $venta->id,
-                    );
-                    MovimientoEnvase::create([
-                        'tipo_envase_id' => $tipoEnvaseId,
-                        'cliente_id' => $cliente->id, 'user_id' => $request->user()->getKey(), 'tipo_movimiento' => 'ANULACION_VENTA',
-                        'cantidad' => $retorno, 'origen' => 'CLIENTE', 'destino' => 'RACK_LLENO', 'observacion' => $data['justificacion'],
-                    ]);
+
+                if ($this->envaseService->generaCustodia($tipoEnvaseId)) {
+                    $saldoTipo = (int) $cliente->envasesPorTipo()->where('tipo_envase_id', $tipoEnvaseId)->value('cantidad');
+                    $retorno = min($envases, $saldoTipo);
+                    if ($retorno > 0) {
+                        $this->envaseService->ajustarCustodiaCliente($cliente, $tipoEnvaseId, -$retorno);
+                    }
+                } else {
+                    // Envase descartable: no había custodia que revertir, pero al
+                    // anular la venta las unidades vuelven físicamente a la planta.
+                    $retorno = $envases;
                 }
+
+                if ($retorno <= 0) {
+                    continue;
+                }
+
+                $planta = $this->envaseService->inventarioPlanta($tipoEnvaseId);
+                $this->loteInventarioService->registrarIngresoConLote(
+                    $planta,
+                    $retorno,
+                    "Reversión de envases por anulación de venta #{$venta->id}",
+                    'ANULACION-VENTA-'.$venta->id.'-'.now()->format('YmdHisv'),
+                    (int) $request->user()->getKey(),
+                    (float) $planta->precio_unitario,
+                    'ENTREGA',
+                    'VENTA',
+                    $venta->id,
+                );
+                MovimientoEnvase::create([
+                    'tipo_envase_id' => $tipoEnvaseId,
+                    'cliente_id' => $cliente->id, 'user_id' => $request->user()->getKey(), 'tipo_movimiento' => 'ANULACION_VENTA',
+                    'cantidad' => $retorno, 'origen' => 'CLIENTE', 'destino' => 'RACK_LLENO', 'observacion' => $data['justificacion'],
+                ]);
             }
             $venta->update(['estadoVenta' => 'ANULADO', 'motivo_anulacion' => $data['justificacion'], 'anulada_at' => now()]);
             $venta->deuda?->update(['saldo' => 0, 'estado' => 'ANULADA']);
-            Actividad::registrar('anulacion', 'Venta anulada', "Venta #{$venta->id}: {$data['justificacion']}");
+            Actividad::registrar(
+                'anulacion',
+                'Venta anulada',
+                "Venta #{$venta->id}: {$data['justificacion']}",
+                sedeId: $venta->cierreCaja?->sede_id !== null ? (int) $venta->cierreCaja->sede_id : null,
+                sujetoType: Venta::class,
+                sujetoId: (int) $venta->id,
+                anteriores: ['estadoVenta' => 'ACTIVA'],
+                nuevos: ['estadoVenta' => 'ANULADO', 'motivo_anulacion' => $data['justificacion']],
+            );
         });
     }
 
@@ -904,6 +993,15 @@ class VentaController extends Controller
                     'cierre_caja',
                     'Cierre de Caja - Turno '.strtoupper($caja->turno),
                     "Caja #{$caja->id} de {$sede->nombre} cerrada por {$request->user()->usuario} con S/ ".number_format((float) $data['total_real_entregado'], 2).". {$estadoCaja}",
+                    sedeId: (int) $sede->getKey(),
+                    sujetoType: CierreCaja::class,
+                    sujetoId: (int) $caja->id,
+                    anteriores: ['estado' => 'ABIERTO'],
+                    nuevos: [
+                        'estado' => 'CERRADO',
+                        'total_real_entregado' => (float) $data['total_real_entregado'],
+                        'descuadrado' => $descuadre,
+                    ],
                 );
 
                 return $caja;

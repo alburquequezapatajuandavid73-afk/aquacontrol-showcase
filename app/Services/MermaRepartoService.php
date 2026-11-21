@@ -18,9 +18,11 @@ final class MermaRepartoService
         $costoUnitario = (float) $producto->insumos->sum(
             fn ($insumo): float => (float) $insumo->pivot->cantidad_consumida * (float) $insumo->precio_unitario,
         );
-        $motivo = $incidencia->tipo === IncidenciaReparto::BIDON_ROTO
-            ? 'Bidón roto durante el reparto'
-            : 'Fuga durante el reparto';
+        $motivo = match ($incidencia->tipo) {
+            IncidenciaReparto::BIDON_ROTO => 'Bidón roto durante el reparto',
+            IncidenciaReparto::FUGA => 'Fuga durante el reparto',
+            default => 'Otra incidencia registrada durante el reparto',
+        };
 
         $merma = Merma::create([
             'user_id' => $actorId,

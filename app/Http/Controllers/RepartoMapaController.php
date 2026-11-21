@@ -6,18 +6,25 @@ namespace App\Http\Controllers;
 
 use App\Models\RepartoLote;
 use App\Models\RepartoUbicacion;
+use App\Models\User;
+use App\Services\SedeOperativaService;
 use App\Support\DestinoPedido;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 final class RepartoMapaController extends Controller
 {
+    public function __construct(private readonly SedeOperativaService $sedesOperativas) {}
+
     public function __invoke(Request $request): JsonResponse
     {
         $data = $request->validate([
             'sede_id' => ['nullable', 'integer', 'exists:sedes,id'],
             'repartidor_id' => ['nullable', 'integer', 'exists:users,id'],
         ]);
+
+        $actor = $request->user();
+        $sedeFiltro = $actor instanceof User ? $this->sedesOperativas->sedeFiltro($actor) : null;
 
         $maximoPuntos = max(10, min(500, (int) config('reparto.mapa.maximo_puntos_recorrido', 100)));
         $lotes = RepartoLote::query()
@@ -34,6 +41,10 @@ final class RepartoMapaController extends Controller
             ->where('estado', RepartoLote::EN_RUTA)
             ->when(isset($data['repartidor_id']), fn ($query) => $query->where('repartidor_id', $data['repartidor_id']))
             ->when(isset($data['sede_id']), fn ($query) => $query->whereHas('entregas.pedido', fn ($pedido) => $pedido->where('sede_id', $data['sede_id'])))
+            ->when($sedeFiltro !== null, fn ($query) => $query->whereHas(
+                'entregas.pedido',
+                fn ($pedido) => $pedido->where('sede_id', $sedeFiltro),
+            ))
             ->orderBy('iniciado_at')
             ->get();
 

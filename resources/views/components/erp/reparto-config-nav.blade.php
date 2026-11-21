@@ -11,12 +11,12 @@
 @endphp
 
 <nav {{ $attributes->merge(['class' => 'flex items-center gap-2 overflow-x-auto pb-1']) }} aria-label="Configuración logística">
-    <span class="shrink-0 pr-1 text-[10px] font-black uppercase tracking-[.16em] text-slate-400">Configuración logística</span>
-    <a href="{{ route('reparto.configuracion') }}" class="{{ $base }} {{ $active === 'sedes' ? $seleccionado : $normal }}">
-        <span aria-hidden="true">⌂</span> Sedes
+    <span class="shrink-0 pr-1 text-[10px] font-black uppercase tracking-[.16em] text-slate-400">Territorio de la empresa</span>
+    <a href="{{ route('empresa.sedes.index') }}" class="{{ $base }} {{ $active === 'sedes' ? $seleccionado : $normal }}">
+        <span aria-hidden="true">⌂</span> Sucursales
     </a>
     @if($sedeContexto)
-        <a href="{{ route('reparto.sedes.zonas', $sedeContexto) }}" class="{{ $base }} {{ $active === 'zonas' ? $seleccionado : $normal }}">
+        <a href="{{ route('empresa.sedes.zonas', $sedeContexto) }}" class="{{ $base }} {{ $active === 'zonas' ? $seleccionado : $normal }}">
             <span aria-hidden="true">⌖</span> Zonas
         </a>
     @else

@@ -38,6 +38,7 @@
                             <a href="{{ route('inventarios.index') }}" class="shrink-0 font-semibold underline decoration-amber-400 underline-offset-4">Revisar</a>
                         @endcan
                     </div>
+                    <br>
                 @endif
 
                 {{ $slot }}

@@ -483,7 +483,7 @@
                     </div>
 
                     {{-- PASO 1: TIPO DE OPERACIÓN --}}
-                    <section x-show="pasoActual === 1" x-cloak x-transition class="space-y-3 rounded-2xl border border-blue-100 bg-blue-50/40 p-5">
+                    <section x-show="pasoActual === 1" x-cloak x-transition class="space-y-3 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50/80 to-white p-5">
                         <div>
                             <span class="text-[10px] font-black uppercase tracking-[.18em] text-blue-700">Paso 1 · Tipo de operación</span>
                             <p class="mt-1 text-xs font-semibold text-slate-500">Elige primero el resultado que necesita el cliente.</p>

@@ -67,20 +67,33 @@ it('presenta sedes y zonas como tablas operativas con métricas territoriales', 
     $admin = usuarioTerritorial('SuperAdmin', '71110013');
     $admin->givePermissionTo(Permission::findOrCreate('modulo delivery', 'web'));
 
-    $this->actingAs($admin)->get(route('reparto.configuracion'))
+    $this->actingAs($admin)->get(route('empresa.sedes.index'))
         ->assertOk()
         ->assertSee('Pedidos activos')
-        ->assertSee(route('reparto.sedes.zonas', $sede), false)
+        ->assertSee(route('empresa.sedes.zonas', $sede), false)
         ->assertSee('data-confirm-territory', false)
         ->assertSee('x-on:click="abrirSede(JSON.parse(', false);
 
-    $this->actingAs($admin)->get(route('reparto.sedes.zonas', $sede))
+    $this->actingAs($admin)->get(route('empresa.sedes.zonas', $sede))
         ->assertOk()
         ->assertSee('Zonas registradas')
         ->assertSee($zona->nombre)
         ->assertSee('x-on:click="abrirZona(JSON.parse(', false)
         ->assertSee('data-territory-picker', false)
+        ->assertSee('Módulos de esta sucursal')
         ->assertDontSee('Latitud (opcional)');
+});
+
+it('redirige las rutas antiguas de reparto hacia el modulo empresa', function (): void {
+    [$sede] = coberturaTerritorial();
+    $admin = usuarioTerritorial('SuperAdmin', '71110030');
+    $admin->givePermissionTo(Permission::findOrCreate('modulo delivery', 'web'));
+
+    $this->actingAs($admin)->get(route('reparto.configuracion'))
+        ->assertRedirect('/empresa/sucursales');
+
+    $this->actingAs($admin)->get(route('reparto.sedes.zonas', $sede))
+        ->assertRedirect(route('empresa.sedes.zonas', $sede));
 });
 
 it('edita y activa o desactiva registros desde sus acciones territoriales', function (): void {
@@ -91,17 +104,17 @@ it('edita y activa o desactiva registros desde sus acciones territoriales', func
         'distrito' => 'Norte', 'activo' => true, 'es_principal' => false,
     ]);
 
-    $this->actingAs($admin)->from(route('reparto.sedes.zonas', $sede))->put(route('reparto.sedes.update', $sede), [
+    $this->actingAs($admin)->from(route('empresa.sedes.zonas', $sede))->put(route('empresa.sedes.update', $sede), [
         'codigo' => 'SEDE-ACCIONES', 'nombre' => 'Sede Editada', 'direccion' => 'Calle corregida',
         'distrito' => 'Centro', 'es_principal' => '0',
-    ])->assertRedirect(route('reparto.sedes.zonas', $sede));
+    ])->assertRedirect(route('empresa.sedes.zonas', $sede));
     expect($sede->refresh()->nombre)->toBe('Sede Editada');
 
-    $this->actingAs($admin)->from(route('reparto.configuracion'))->patch(route('reparto.sedes.estado', $sede))
-        ->assertRedirect(route('reparto.configuracion'));
+    $this->actingAs($admin)->from(route('empresa.sedes.index'))->patch(route('empresa.sedes.estado', $sede))
+        ->assertRedirect(route('empresa.sedes.index'));
     expect($sede->refresh()->activo)->toBeFalse();
 
-    $this->actingAs($admin)->patch(route('reparto.sedes.estado', $sede))->assertRedirect();
+    $this->actingAs($admin)->patch(route('empresa.sedes.estado', $sede))->assertRedirect();
     expect($sede->refresh()->activo)->toBeTrue();
 });
 
@@ -567,7 +580,7 @@ it('abre cada bandeja del resumen en el centro de reparto unificado', function (
         ->assertOk()
         ->assertSee('El panel consolidado ahora es el centro de reparto')
         ->assertSee('Ir al centro de reparto')
-        ->assertSee('Descartados');
+        ->assertSee('Historial unificado');
 });
 
 it('abre el mapa de rutas en una ventana dedicada sin el resto de la bandeja', function (): void {

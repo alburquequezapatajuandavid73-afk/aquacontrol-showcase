@@ -108,9 +108,28 @@ class User extends Authenticatable implements MustVerifyEmail
 
     public const ROL_PLATAFORMA = 'SuperAdmin';
 
+    public const ROL_REPARTIDOR = 'Repartidor';
+
     public function tieneAlcanceGlobal(): bool
     {
         return $this->hasRole(self::ROL_PLATAFORMA);
+    }
+
+    /**
+     * Quién puede administrar sucursales y zonas.
+     *
+     * Los perfiles de reparto con supervisión conservan el acceso heredado del
+     * módulo delivery; el repartidor operativo no define territorio. El permiso
+     * de usuarios identifica a los administradores (empresa y sucursal), y el
+     * alcance real de cada sede se valida después en el controlador.
+     */
+    public function puedeAdministrarTerritorio(): bool
+    {
+        if ($this->tieneAlcanceGlobal() || $this->can('modulo empresa') || $this->can('modulo usuarios')) {
+            return true;
+        }
+
+        return $this->can('modulo delivery') && ! $this->hasRole(self::ROL_REPARTIDOR);
     }
 
     /** El personal de plataforma (sin empresa) debe poder resolverse dentro de cualquier empresa. */

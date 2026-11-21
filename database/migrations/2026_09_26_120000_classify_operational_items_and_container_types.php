@@ -88,16 +88,6 @@ return new class extends Migration
             'created_at' => $ahora,
             'updated_at' => $ahora,
         ]);
-        DB::table('tipos_envase')->insert([
-            'codigo' => 'BIDON_13L',
-            'nombre' => 'Bidón retornable 13 L',
-            'capacidad_litros' => 13,
-            'material' => 'Policarbonato / PET',
-            'retornable' => true,
-            'activo' => true,
-            'created_at' => $ahora,
-            'updated_at' => $ahora,
-        ]);
         $categoriaIds = DB::table('categorias_insumo')->pluck('id', 'codigo');
 
         DB::table('inventarios')->update([

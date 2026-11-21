@@ -146,6 +146,16 @@ final class PedidoService
                 $origen === Pedido::ORIGEN_POS ? 'Pedido de reparto creado desde POS' : 'Pedido móvil registrado',
                 "{$pedido->codigo_comprobante} creado para cliente #{$cliente->id} por S/ ".number_format($total, 2)."; origen {$origen}",
                 $actorId,
+                $pedido->sede_id !== null ? (int) $pedido->sede_id : null,
+                Pedido::class,
+                (int) $pedido->id,
+                null,
+                [
+                    'codigo_comprobante' => $pedido->codigo_comprobante,
+                    'total' => $total,
+                    'origen' => $origen,
+                    'estado_entrega' => $pedido->estado_entrega,
+                ],
             );
             $mensajeTracking = $pedido->clasificacion_entrega === ClienteDireccion::SIN_CLASIFICAR
                 ? 'Tu pedido fue recibido. La planta confirmará la cobertura de la dirección antes de asignarlo a reparto.'
@@ -156,9 +166,13 @@ final class PedidoService
         }, 3);
     }
 
-    public function cancelar(Pedido $pedido, int $actorId, string $motivo): Pedido
+    public function cancelar(Pedido $pedido, int $actorId, string $motivo, ?string $categoria = null): Pedido
     {
-        return DB::transaction(function () use ($pedido, $actorId, $motivo): Pedido {
+        $categoria = in_array($categoria, Pedido::CATEGORIAS_CANCELACION, true)
+            ? $categoria
+            : Pedido::CANCELACION_OTRO;
+
+        return DB::transaction(function () use ($pedido, $actorId, $motivo, $categoria): Pedido {
             $pedido = Pedido::query()
                 ->with(['reservasStock', 'delivery'])
                 ->lockForUpdate()
@@ -193,6 +207,7 @@ final class PedidoService
                 'estado_entrega' => DeliveryService::CANCELADO,
                 'cancelado_at' => $ahora,
                 'motivo_cancelacion' => $motivo,
+                'categoria_cancelacion' => $categoria,
             ]);
 
             $this->tracking->registrar(
@@ -203,8 +218,13 @@ final class PedidoService
             Actividad::registrar(
                 'pedido',
                 'Pedido de reparto cancelado',
-                "{$pedido->codigo_comprobante} cancelado; reservas liberadas. Motivo: {$motivo}",
+                "{$pedido->codigo_comprobante} cancelado (".Pedido::etiquetaCancelacion($categoria)."); reservas liberadas. Motivo: {$motivo}",
                 $actorId,
+                $pedido->sede_id !== null ? (int) $pedido->sede_id : null,
+                Pedido::class,
+                (int) $pedido->id,
+                ['estado_entrega' => DeliveryService::PENDIENTE, 'motivo_cancelacion' => null],
+                ['estado_entrega' => DeliveryService::CANCELADO, 'categoria_cancelacion' => $categoria, 'motivo_cancelacion' => $motivo],
             );
 
             return $pedido->refresh()->load('reservasStock');

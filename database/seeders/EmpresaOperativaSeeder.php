@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Database\Seeders;
 
 use App\Models\Empresa;
+use App\Services\AprovisionamientoEmpresaService;
+use App\Support\EmpresaActual;
 use Illuminate\Database\Seeder;
 
 final class EmpresaOperativaSeeder extends Seeder
@@ -25,5 +27,13 @@ final class EmpresaOperativaSeeder extends Seeder
             'serie_factura' => 'F001',
             'mensaje_ticket' => 'Gracias por su preferencia.',
         ]);
+
+        // Catálogo técnico base (categorías de insumo y tipos de envase) para
+        // que la empresa quede operable apenas termina el sembrado. No se crea
+        // el fondo de envases en planta: los seeders no fabrican inventario y
+        // esos registros nacen bajo demanda en la primera operación.
+        app(EmpresaActual::class)->ejecutarComo(1, function (): void {
+            app(AprovisionamientoEmpresaService::class)->asegurarCatalogoBase(incluirFondoEnvases: false);
+        });
     }
 }

@@ -5,10 +5,9 @@
         ['estado' => 'en_ruta', 'nombre' => 'En ruta', 'detalle' => 'En distribución', 'icono' => '➜', 'chip' => 'bg-sky-100 text-sky-700'],
         ['estado' => 'entregado', 'nombre' => 'Entregados', 'detalle' => 'Historial de entregas', 'icono' => '✓', 'chip' => 'bg-emerald-100 text-emerald-700'],
         ['estado' => 'reprogramacion_pendiente', 'nombre' => 'Reprogramar', 'detalle' => 'Entregas por reagendar', 'icono' => '↻', 'chip' => 'bg-rose-100 text-rose-700'],
-        ['estado' => 'cancelado', 'nombre' => 'Descartados', 'detalle' => 'Anulados y auditoría', 'icono' => '✕', 'chip' => 'bg-slate-200 text-slate-700'],
+        ['estado' => 'cancelado', 'nombre' => 'Incidencias', 'detalle' => 'Historial unificado', 'icono' => '!', 'chip' => 'bg-rose-100 text-rose-700'],
     ];
 
-    $totalCancelados = (int) ($conteos['cancelado'] ?? 0);
     $urlMapa = route('pedidos.index', ['estado' => 'en_ruta', 'vista' => 'mapa']);
 @endphp
 
@@ -37,10 +36,15 @@
                         @php
                             $total = $acceso['estado'] === 'entregado'
                                 ? (int) ($conteos['entregado_hoy'] ?? $conteos['entregado'] ?? 0)
-                                : (int) ($conteos[$acceso['estado']] ?? 0);
+                                : ($acceso['estado'] === 'cancelado'
+                                    ? (int) ($resumenIncidencias['total_hoy'] ?? 0)
+                                    : (int) ($conteos[$acceso['estado']] ?? 0));
+                            $urlAcceso = $acceso['estado'] === 'cancelado'
+                                ? route('pedidos.incidencias')
+                                : route('pedidos.index', ['estado' => $acceso['estado']]);
                         @endphp
 
-                        <a href="{{ route('pedidos.index', ['estado' => $acceso['estado']]) }}"
+                        <a href="{{ $urlAcceso }}"
                            class="flex items-center gap-3 rounded-2xl border border-slate-200 px-3 py-2.5 transition hover:border-sky-300 hover:bg-sky-50/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500">
                             <span class="grid h-9 w-9 shrink-0 place-items-center rounded-xl text-sm {{ $acceso['chip'] }}" aria-hidden="true">{{ $acceso['icono'] }}</span>
 
@@ -57,7 +61,7 @@
 
                 <div class="flex flex-col gap-2 border-t border-slate-100 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                     <p class="text-[10px] font-semibold text-slate-500">
-                        Los descartados se conservan para auditoría: {{ number_format($totalCancelados) }} registro(s).
+                        El historial unificado conserva incidencias de reparto y pedidos descartados: {{ number_format($resumenIncidencias['total_hoy'] ?? 0) }} evento(s) hoy.
                     </p>
 
                     <div class="flex flex-wrap gap-2">

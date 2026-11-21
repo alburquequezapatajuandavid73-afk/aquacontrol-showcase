@@ -41,6 +41,26 @@
         --ac-neutro-600: 71 85 105; --ac-neutro-700: 51 65 85; --ac-neutro-800: 30 41 59;
         --ac-neutro-900: 15 23 42; --ac-neutro-950: 2 6 23;
 
+        /* Familias de color por defecto de Tailwind (valores base del tema). */
+        --ac-gray-50: 249 250 251; --ac-gray-100: 243 244 246; --ac-gray-200: 229 231 235; --ac-gray-300: 209 213 219; --ac-gray-400: 156 163 175; --ac-gray-500: 107 114 128; --ac-gray-600: 75 85 99; --ac-gray-700: 55 65 81; --ac-gray-800: 31 41 55; --ac-gray-900: 17 24 39; --ac-gray-950: 3 7 18;
+        --ac-zinc-50: 250 250 250; --ac-zinc-100: 244 244 245; --ac-zinc-200: 228 228 231; --ac-zinc-300: 212 212 216; --ac-zinc-400: 161 161 170; --ac-zinc-500: 113 113 122; --ac-zinc-600: 82 82 91; --ac-zinc-700: 63 63 70; --ac-zinc-800: 39 39 42; --ac-zinc-900: 24 24 27; --ac-zinc-950: 9 9 11;
+        --ac-neutral-50: 250 250 250; --ac-neutral-100: 245 245 245; --ac-neutral-200: 229 229 229; --ac-neutral-300: 212 212 212; --ac-neutral-400: 163 163 163; --ac-neutral-500: 115 115 115; --ac-neutral-600: 82 82 82; --ac-neutral-700: 64 64 64; --ac-neutral-800: 38 38 38; --ac-neutral-900: 23 23 23; --ac-neutral-950: 10 10 10;
+        --ac-stone-50: 250 250 249; --ac-stone-100: 245 245 244; --ac-stone-200: 231 229 228; --ac-stone-300: 214 211 209; --ac-stone-400: 168 162 158; --ac-stone-500: 120 113 108; --ac-stone-600: 87 83 78; --ac-stone-700: 68 64 60; --ac-stone-800: 41 37 36; --ac-stone-900: 28 25 23; --ac-stone-950: 12 10 9;
+        --ac-red-50: 254 242 242; --ac-red-100: 254 226 226; --ac-red-200: 254 202 202; --ac-red-300: 252 165 165; --ac-red-400: 248 113 113; --ac-red-500: 239 68 68; --ac-red-600: 220 38 38; --ac-red-700: 185 28 28; --ac-red-800: 153 27 27; --ac-red-900: 127 29 29; --ac-red-950: 69 10 10;
+        --ac-orange-50: 255 247 237; --ac-orange-100: 255 237 213; --ac-orange-200: 254 215 170; --ac-orange-300: 253 186 116; --ac-orange-400: 251 146 60; --ac-orange-500: 249 115 22; --ac-orange-600: 234 88 12; --ac-orange-700: 194 65 12; --ac-orange-800: 154 52 18; --ac-orange-900: 124 45 18; --ac-orange-950: 67 20 7;
+        --ac-amber-50: 255 251 235; --ac-amber-100: 254 243 199; --ac-amber-200: 253 230 138; --ac-amber-300: 252 211 77; --ac-amber-400: 251 191 36; --ac-amber-500: 245 158 11; --ac-amber-600: 217 119 6; --ac-amber-700: 180 83 9; --ac-amber-800: 146 64 14; --ac-amber-900: 120 53 15; --ac-amber-950: 69 26 3;
+        --ac-yellow-50: 254 252 232; --ac-yellow-100: 254 249 195; --ac-yellow-200: 254 240 138; --ac-yellow-300: 253 224 71; --ac-yellow-400: 250 204 21; --ac-yellow-500: 234 179 8; --ac-yellow-600: 202 138 4; --ac-yellow-700: 161 98 7; --ac-yellow-800: 133 77 14; --ac-yellow-900: 113 63 18; --ac-yellow-950: 66 32 6;
+        --ac-lime-50: 247 254 231; --ac-lime-100: 236 252 203; --ac-lime-200: 217 249 157; --ac-lime-300: 190 242 100; --ac-lime-400: 163 230 53; --ac-lime-500: 132 204 22; --ac-lime-600: 101 163 13; --ac-lime-700: 77 124 15; --ac-lime-800: 63 98 18; --ac-lime-900: 54 83 20; --ac-lime-950: 26 46 5;
+        --ac-green-50: 240 253 244; --ac-green-100: 220 252 231; --ac-green-200: 187 247 208; --ac-green-300: 134 239 172; --ac-green-400: 74 222 128; --ac-green-500: 34 197 94; --ac-green-600: 22 163 74; --ac-green-700: 21 128 61; --ac-green-800: 22 101 52; --ac-green-900: 20 83 45; --ac-green-950: 5 46 22;
+        --ac-emerald-50: 236 253 245; --ac-emerald-100: 209 250 229; --ac-emerald-200: 167 243 208; --ac-emerald-300: 110 231 183; --ac-emerald-400: 52 211 153; --ac-emerald-500: 16 185 129; --ac-emerald-600: 5 150 105; --ac-emerald-700: 4 120 87; --ac-emerald-800: 6 95 70; --ac-emerald-900: 6 78 59; --ac-emerald-950: 2 44 34;
+        --ac-teal-50: 240 253 250; --ac-teal-100: 204 251 241; --ac-teal-200: 153 246 228; --ac-teal-300: 94 234 212; --ac-teal-400: 45 212 191; --ac-teal-500: 20 184 166; --ac-teal-600: 13 148 136; --ac-teal-700: 15 118 110; --ac-teal-800: 17 94 89; --ac-teal-900: 19 78 74; --ac-teal-950: 4 47 46;
+        --ac-indigo-50: 238 242 255; --ac-indigo-100: 224 231 255; --ac-indigo-200: 199 210 254; --ac-indigo-300: 165 180 252; --ac-indigo-400: 129 140 248; --ac-indigo-500: 99 102 241; --ac-indigo-600: 79 70 229; --ac-indigo-700: 67 56 202; --ac-indigo-800: 55 48 163; --ac-indigo-900: 49 46 129; --ac-indigo-950: 30 27 75;
+        --ac-violet-50: 245 243 255; --ac-violet-100: 237 233 254; --ac-violet-200: 221 214 254; --ac-violet-300: 196 181 253; --ac-violet-400: 167 139 250; --ac-violet-500: 139 92 246; --ac-violet-600: 124 58 237; --ac-violet-700: 109 40 217; --ac-violet-800: 91 33 182; --ac-violet-900: 76 29 149; --ac-violet-950: 46 16 101;
+        --ac-purple-50: 250 245 255; --ac-purple-100: 243 232 255; --ac-purple-200: 233 213 255; --ac-purple-300: 216 180 254; --ac-purple-400: 192 132 252; --ac-purple-500: 168 85 247; --ac-purple-600: 147 51 234; --ac-purple-700: 126 34 206; --ac-purple-800: 107 33 168; --ac-purple-900: 88 28 135; --ac-purple-950: 59 7 100;
+        --ac-fuchsia-50: 253 244 255; --ac-fuchsia-100: 250 232 255; --ac-fuchsia-200: 245 208 254; --ac-fuchsia-300: 240 171 252; --ac-fuchsia-400: 232 121 249; --ac-fuchsia-500: 217 70 239; --ac-fuchsia-600: 192 38 211; --ac-fuchsia-700: 162 28 175; --ac-fuchsia-800: 134 24 143; --ac-fuchsia-900: 112 26 117; --ac-fuchsia-950: 74 4 78;
+        --ac-pink-50: 253 242 248; --ac-pink-100: 252 231 243; --ac-pink-200: 249 207 233; --ac-pink-300: 244 114 182; --ac-pink-400: 244 114 182; --ac-pink-500: 236 72 153; --ac-pink-600: 219 39 119; --ac-pink-700: 190 24 93; --ac-pink-800: 157 23 105; --ac-pink-900: 131 24 67; --ac-pink-950: 80 4 38;
+        --ac-rose-50: 255 241 242; --ac-rose-100: 254 228 230; --ac-rose-200: 254 205 211; --ac-rose-300: 253 164 175; --ac-rose-400: 251 113 133; --ac-rose-500: 244 63 94; --ac-rose-600: 225 29 72; --ac-rose-700: 190 18 60; --ac-rose-800: 159 18 57; --ac-rose-900: 136 19 55; --ac-rose-950: 76 5 25;
+
         --ac-menu: 16 40 63;
         --ac-fuente: 'Figtree';
         --ac-superficie: 255 255 255;
@@ -56,9 +76,44 @@
         --ac-neutro-300: 51 65 85; --ac-neutro-400: 100 116 139; --ac-neutro-500: 148 163 184;
         --ac-neutro-600: 168 180 198; --ac-neutro-700: 203 213 225; --ac-neutro-800: 226 232 240;
         --ac-neutro-900: 241 245 249; --ac-neutro-950: 248 250 252;
+
+        /* Familias de color por defecto de Tailwind en modo oscuro (escala legible). */
+        --ac-gray-50: 3 7 18; --ac-gray-100: 17 24 39; --ac-gray-200: 31 41 55; --ac-gray-300: 55 65 81; --ac-gray-400: 75 85 99; --ac-gray-500: 107 114 128; --ac-gray-600: 156 163 175; --ac-gray-700: 209 213 219; --ac-gray-800: 229 231 235; --ac-gray-900: 243 244 246; --ac-gray-950: 249 250 251;
+        --ac-zinc-50: 9 9 11; --ac-zinc-100: 24 24 27; --ac-zinc-200: 39 39 42; --ac-zinc-300: 63 63 70; --ac-zinc-400: 82 82 91; --ac-zinc-500: 113 113 122; --ac-zinc-600: 161 161 170; --ac-zinc-700: 212 212 216; --ac-zinc-800: 228 228 231; --ac-zinc-900: 244 244 245; --ac-zinc-950: 250 250 250;
+        --ac-neutral-50: 10 10 10; --ac-neutral-100: 23 23 23; --ac-neutral-200: 38 38 38; --ac-neutral-300: 64 64 64; --ac-neutral-400: 82 82 82; --ac-neutral-500: 115 115 115; --ac-neutral-600: 163 163 163; --ac-neutral-700: 212 212 212; --ac-neutral-800: 229 229 229; --ac-neutral-900: 245 245 245; --ac-neutral-950: 250 250 250;
+        --ac-stone-50: 12 10 9; --ac-stone-100: 28 25 23; --ac-stone-200: 41 37 36; --ac-stone-300: 68 64 60; --ac-stone-400: 87 83 78; --ac-stone-500: 120 113 108; --ac-stone-600: 168 162 158; --ac-stone-700: 214 211 209; --ac-stone-800: 231 229 228; --ac-stone-900: 245 245 244; --ac-stone-950: 250 250 249;
+        --ac-red-50: 69 10 10; --ac-red-100: 127 29 29; --ac-red-200: 153 27 27; --ac-red-300: 185 28 28; --ac-red-400: 220 38 38; --ac-red-500: 239 68 68; --ac-red-600: 248 113 113; --ac-red-700: 252 165 165; --ac-red-800: 254 202 202; --ac-red-900: 254 226 226; --ac-red-950: 254 242 242;
+        --ac-orange-50: 67 20 7; --ac-orange-100: 124 45 18; --ac-orange-200: 154 52 18; --ac-orange-300: 194 65 12; --ac-orange-400: 234 88 12; --ac-orange-500: 249 115 22; --ac-orange-600: 251 146 60; --ac-orange-700: 253 186 116; --ac-orange-800: 254 215 170; --ac-orange-900: 255 237 213; --ac-orange-950: 255 247 237;
+        --ac-amber-50: 69 26 3; --ac-amber-100: 120 53 15; --ac-amber-200: 146 64 14; --ac-amber-300: 180 83 9; --ac-amber-400: 217 119 6; --ac-amber-500: 245 158 11; --ac-amber-600: 251 191 36; --ac-amber-700: 252 211 77; --ac-amber-800: 253 230 138; --ac-amber-900: 254 243 199; --ac-amber-950: 255 251 235;
+        --ac-yellow-50: 66 32 6; --ac-yellow-100: 113 63 18; --ac-yellow-200: 133 77 14; --ac-yellow-300: 161 98 7; --ac-yellow-400: 202 138 4; --ac-yellow-500: 234 179 8; --ac-yellow-600: 250 204 21; --ac-yellow-700: 253 224 71; --ac-yellow-800: 254 240 138; --ac-yellow-900: 254 249 195; --ac-yellow-950: 254 252 232;
+        --ac-lime-50: 26 46 5; --ac-lime-100: 54 83 20; --ac-lime-200: 63 98 18; --ac-lime-300: 77 124 15; --ac-lime-400: 101 163 13; --ac-lime-500: 132 204 22; --ac-lime-600: 163 230 53; --ac-lime-700: 190 242 100; --ac-lime-800: 217 249 157; --ac-lime-900: 236 252 203; --ac-lime-950: 247 254 231;
+        --ac-green-50: 5 46 22; --ac-green-100: 20 83 45; --ac-green-200: 22 101 52; --ac-green-300: 21 128 61; --ac-green-400: 22 163 74; --ac-green-500: 34 197 94; --ac-green-600: 74 222 128; --ac-green-700: 134 239 172; --ac-green-800: 187 247 208; --ac-green-900: 220 252 231; --ac-green-950: 240 253 244;
+        --ac-emerald-50: 2 44 34; --ac-emerald-100: 6 78 59; --ac-emerald-200: 6 95 70; --ac-emerald-300: 4 120 87; --ac-emerald-400: 5 150 105; --ac-emerald-500: 16 185 129; --ac-emerald-600: 52 211 153; --ac-emerald-700: 110 231 183; --ac-emerald-800: 167 243 208; --ac-emerald-900: 209 250 229; --ac-emerald-950: 236 253 245;
+        --ac-teal-50: 4 47 46; --ac-teal-100: 19 78 74; --ac-teal-200: 17 94 89; --ac-teal-300: 15 118 110; --ac-teal-400: 13 148 136; --ac-teal-500: 20 184 166; --ac-teal-600: 45 212 191; --ac-teal-700: 94 234 212; --ac-teal-800: 153 246 228; --ac-teal-900: 204 251 241; --ac-teal-950: 240 253 250;
+        --ac-indigo-50: 30 27 75; --ac-indigo-100: 49 46 129; --ac-indigo-200: 55 48 163; --ac-indigo-300: 67 56 202; --ac-indigo-400: 79 70 229; --ac-indigo-500: 99 102 241; --ac-indigo-600: 129 140 248; --ac-indigo-700: 165 180 252; --ac-indigo-800: 199 210 254; --ac-indigo-900: 224 231 255; --ac-indigo-950: 238 242 255;
+        --ac-violet-50: 46 16 101; --ac-violet-100: 76 29 149; --ac-violet-200: 91 33 182; --ac-violet-300: 109 40 217; --ac-violet-400: 124 58 237; --ac-violet-500: 139 92 246; --ac-violet-600: 167 139 250; --ac-violet-700: 196 181 253; --ac-violet-800: 221 214 254; --ac-violet-900: 237 233 254; --ac-violet-950: 245 243 255;
+        --ac-purple-50: 59 7 100; --ac-purple-100: 88 28 135; --ac-purple-200: 107 33 168; --ac-purple-300: 126 34 206; --ac-purple-400: 147 51 234; --ac-purple-500: 168 85 247; --ac-purple-600: 192 132 252; --ac-purple-700: 216 180 254; --ac-purple-800: 233 213 255; --ac-purple-900: 243 232 255; --ac-purple-950: 250 245 255;
+        --ac-fuchsia-50: 74 4 78; --ac-fuchsia-100: 112 26 117; --ac-fuchsia-200: 134 25 143; --ac-fuchsia-300: 162 28 175; --ac-fuchsia-400: 192 38 211; --ac-fuchsia-500: 217 70 239; --ac-fuchsia-600: 232 121 249; --ac-fuchsia-700: 240 171 252; --ac-fuchsia-800: 245 208 254; --ac-fuchsia-900: 250 232 255; --ac-fuchsia-950: 253 244 255;
+        --ac-pink-50: 80 7 36; --ac-pink-100: 131 24 67; --ac-pink-200: 157 23 77; --ac-pink-300: 190 24 93; --ac-pink-400: 219 39 119; --ac-pink-500: 236 72 153; --ac-pink-600: 244 114 182; --ac-pink-700: 249 168 212; --ac-pink-800: 251 207 232; --ac-pink-900: 252 231 243; --ac-pink-950: 253 242 248;
+        --ac-rose-50: 76 5 25; --ac-rose-100: 136 19 55; --ac-rose-200: 159 18 57; --ac-rose-300: 190 18 60; --ac-rose-400: 225 29 72; --ac-rose-500: 244 63 94; --ac-rose-600: 251 113 133; --ac-rose-700: 253 164 175; --ac-rose-800: 254 205 211; --ac-rose-900: 255 228 230; --ac-rose-950: 255 241 242;
+
         --ac-superficie: 19 28 46;
         --aqua-ink: #e2e8f0;
         --aqua-canvas: #0b1220;
+    }
+
+    /*
+     * Botones sólidos: la escala invertida del modo oscuro puede volver la base del tono
+     * (p. ej. rosa o verde) demasiado clara para acompañar texto blanco. Se restauran los
+     * fondos fuertes para conservar el contraste en las acciones.
+     */
+    :root[data-oscuro] .bg-rose-600 { background-color: rgb(225 29 72 / var(--tw-bg-opacity, 1)); }
+    :root[data-oscuro] .bg-rose-700 { background-color: rgb(190 24 60 / var(--tw-bg-opacity, 1)); }
+    :root[data-oscuro] .bg-emerald-600 { background-color: rgb(5 150 105 / var(--tw-bg-opacity, 1)); }
+    :root[data-oscuro] .bg-emerald-700 { background-color: rgb(4 120 87 / var(--tw-bg-opacity, 1)); }
+    :root[data-oscuro] .hover\:bg-amber-600:hover { background-color: rgb(217 119 6 / var(--tw-bg-opacity, 1)); }
+    :root[data-oscuro] .bg-gradient-to-br.from-slate-800 {
+        background-image: linear-gradient(to bottom right, rgb(30 41 59 / 1), rgb(15 23 42 / 1) 55%, rgb(8 47 73 / 1));
     }
 
     :root {
@@ -191,11 +246,102 @@
 :root[data-oscuro] .bg-white { background-color: rgb(var(--ac-superficie) / var(--tw-bg-opacity, 1)); }
 :root[data-oscuro] .bg-white\/95 { background-color: rgb(var(--ac-superficie) / .95); }
 :root[data-oscuro] .bg-white\/90 { background-color: rgb(var(--ac-superficie) / .9); }
+:root[data-oscuro] .bg-white\/80 { background-color: rgb(var(--ac-superficie) / .8); }
+:root[data-oscuro] .bg-white\/70 { background-color: rgb(var(--ac-superficie) / .7); }
+:root[data-oscuro] .bg-white\/60 { background-color: rgb(var(--ac-superficie) / .6); }
+:root[data-oscuro] .bg-white\/50 { background-color: rgb(var(--ac-superficie) / .5); }
+:root[data-oscuro] .bg-white\/40 { background-color: rgb(var(--ac-superficie) / .4); }
+:root[data-oscuro] .bg-white\/30 { background-color: rgb(var(--ac-superficie) / .3); }
+:root[data-oscuro] .bg-white\/20 { background-color: rgb(var(--ac-superficie) / .2); }
+:root[data-oscuro] .bg-white\/10 { background-color: rgb(var(--ac-superficie) / .1); }
+:root[data-oscuro] .bg-white\/5 { background-color: rgb(var(--ac-superficie) / .05); }
 :root[data-oscuro] .border-white { border-color: rgb(var(--ac-neutro-200)); }
 :root[data-oscuro] #contenido-principal .bg-gradient-to-br.from-white,
 :root[data-oscuro] #contenido-principal .bg-gradient-to-r.from-white { background-color: rgb(var(--ac-superficie)); }
 :root[data-oscuro] #contenido-principal table thead { background-color: rgb(17 26 46); }
 :root[data-oscuro] #contenido-principal table tbody tr:hover { background-color: rgb(var(--ac-neutro-100) / .6); }
+
+/*
+ * Modo oscuro — superficies y textos tintados con escalas propias.
+ * sky/cyan/blue no se incluyen en la escala invertida de familias (sky y cyan viven en
+ * --ac-primario/--ac-acento y blue en los valores base de Tailwind), por eso sus fondos
+ * tintados (bg-sky-50, bg-cyan-50, bg-blue-50…) se quedaban claros en modo oscuro y los
+ * textos de la escala clara se leían sobre fondos claros. Se oscurecen las superficies y
+ * se iluminan los textos para mantener el contraste.
+ */
+:root[data-oscuro] .bg-sky-50 { background-color: rgb(var(--ac-primario-950) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-sky-100 { background-color: rgb(var(--ac-primario-900) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-sky-200 { background-color: rgb(var(--ac-primario-800) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-sky-50\/60 { background-color: rgb(var(--ac-primario-900) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-sky-50\/70 { background-color: rgb(var(--ac-primario-900) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-sky-50\/40 { background-color: rgb(var(--ac-primario-900) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .hover\:bg-sky-50:hover { background-color: rgb(var(--ac-primario-900) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .hover\:bg-sky-50\/40:hover { background-color: rgb(var(--ac-primario-900) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .hover\:bg-sky-50\/60:hover { background-color: rgb(var(--ac-primario-900) / var(--tw-bg-opacity, 1)); }
+
+:root[data-oscuro] .bg-cyan-50 { background-color: rgb(var(--ac-acento-950) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-cyan-100 { background-color: rgb(var(--ac-acento-900) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-cyan-200 { background-color: rgb(var(--ac-acento-800) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-cyan-50\/20,
+:root[data-oscuro] .bg-cyan-50\/30,
+:root[data-oscuro] .bg-cyan-50\/50,
+:root[data-oscuro] .bg-cyan-50\/60,
+:root[data-oscuro] .bg-cyan-50\/70 { background-color: rgb(var(--ac-acento-900) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-cyan-300 { background-color: rgb(var(--ac-acento-800) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .hover\:bg-cyan-50:hover { background-color: rgb(var(--ac-acento-900) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .hover\:bg-cyan-50\/50:hover { background-color: rgb(var(--ac-acento-900) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .hover\:bg-cyan-100:hover { background-color: rgb(var(--ac-acento-900) / var(--tw-bg-opacity, 1)); }
+
+:root[data-oscuro] .bg-blue-50 { background-color: rgb(var(--ac-neutro-800) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-blue-100 { background-color: rgb(var(--ac-neutro-700) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-blue-50\/40,
+:root[data-oscuro] .bg-blue-50\/50,
+:root[data-oscuro] .bg-blue-50\/60 { background-color: rgb(var(--ac-neutro-800) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .hover\:bg-blue-50:hover { background-color: rgb(var(--ac-neutro-800) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .hover\:bg-blue-100:hover { background-color: rgb(var(--ac-neutro-700) / var(--tw-bg-opacity, 1)); }
+
+:root[data-oscuro] .text-sky-600 { color: rgb(var(--ac-primario-500) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .text-sky-700 { color: rgb(var(--ac-primario-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .text-sky-800 { color: rgb(var(--ac-primario-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .text-sky-900 { color: rgb(var(--ac-primario-400) / var(--tw-text-opacity, 1)); }
+
+:root[data-oscuro] .text-cyan-600 { color: rgb(var(--ac-acento-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .text-cyan-700 { color: rgb(var(--ac-acento-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .text-cyan-800 { color: rgb(var(--ac-acento-400) / var(--tw-text-opacity, 1)); }
+
+:root[data-oscuro] .text-blue-600 { color: rgb(147 197 253 / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .text-blue-700 { color: rgb(147 197 253 / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .text-blue-800 { color: rgb(147 197 253 / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .text-blue-900 { color: rgb(147 197 253 / var(--tw-text-opacity, 1)); }
+
+:root[data-oscuro] .hover\:text-sky-700:hover { color: rgb(var(--ac-primario-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-sky-300:hover { color: rgb(var(--ac-primario-300) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-cyan-700:hover { color: rgb(var(--ac-acento-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-cyan-500:hover { color: rgb(var(--ac-acento-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-blue-700:hover { color: rgb(147 197 253 / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-blue-500:hover { color: rgb(147 197 253 / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-emerald-700:hover { color: rgb(var(--ac-emerald-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-amber-700:hover { color: rgb(var(--ac-amber-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-rose-700:hover { color: rgb(var(--ac-rose-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-violet-700:hover { color: rgb(var(--ac-violet-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-indigo-700:hover { color: rgb(var(--ac-indigo-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-sky-600:hover { color: rgb(var(--ac-primario-400) / var(--tw-text-opacity, 1)); }
+:root[data-oscuro] .hover\:text-cyan-600:hover { color: rgb(var(--ac-acento-400) / var(--tw-text-opacity, 1)); }
+
+/*
+ * Cabeceras con degradados claros (from-white / from-sky-50 / from-indigo-50 / from-gray-50…)
+ * se oscurecen con degradados oscuros para no dejar fondos claros en modo oscuro.
+ */
+:root[data-oscuro] .bg-gradient-to-r.from-sky-50 { --tw-gradient-stops: rgb(var(--ac-primario-950) / 1) rgb(var(--ac-superficie) / 1) rgb(var(--ac-indigo-50) / 1); }
+:root[data-oscuro] .bg-gradient-to-r.from-white { --tw-gradient-stops: rgb(var(--ac-superficie) / 1) rgb(var(--ac-superficie) / 1) rgb(var(--ac-primario-900) / 0.5); }
+:root[data-oscuro] .bg-gradient-to-b.from-white { --tw-gradient-stops: rgb(var(--ac-superficie) / 1) rgb(var(--ac-teal-50) / 0.2); }
+:root[data-oscuro] .bg-gradient-to-br.from-white.to-rose-50\/50 { --tw-gradient-stops: rgb(var(--ac-superficie) / 1) rgb(var(--ac-rose-50) / 0.5); }
+:root[data-oscuro] .bg-gradient-to-br.from-white.to-emerald-50\/30 { --tw-gradient-stops: rgb(var(--ac-superficie) / 1) rgb(var(--ac-emerald-50) / 0.3); }
+:root[data-oscuro] .bg-gradient-to-br.from-indigo-50\/80 { --tw-gradient-stops: rgb(var(--ac-indigo-50) / 0.8) rgb(var(--ac-superficie) / 1); }
+:root[data-oscuro] .bg-gradient-to-r.from-gray-50\/80 { --tw-gradient-stops: rgb(var(--ac-gray-50) / 0.8) rgb(var(--ac-superficie) / 1); }
+:root[data-oscuro] .bg-gradient-to-br.from-sky-50\/80 { --tw-gradient-stops: rgb(var(--ac-primario-900) / 0.8) rgb(var(--ac-superficie) / 1); }
+:root[data-oscuro] .bg-gradient-to-br.from-blue-50\/50 { --tw-gradient-stops: rgb(var(--ac-neutro-800) / 0.5) rgb(var(--ac-neutro-700) / 0.45); }
+:root[data-oscuro] .bg-gradient-to-br.from-blue-50 { --tw-gradient-stops: rgb(var(--ac-neutro-700) / 0.8) rgb(var(--ac-neutro-600) / 0.8); }
 
 /* Las zonas que ya son oscuras (menú, cabeceras slate-900/950) conservan la escala clara de textos. */
 :root[data-oscuro] .bg-menu,

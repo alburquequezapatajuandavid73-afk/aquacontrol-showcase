@@ -33,14 +33,15 @@ it('mantiene reparto limpio y abre sedes y zonas desde una vista dedicada', func
         ->assertOk()
         ->assertSee('Sede operativa:')
         ->assertSee('Sede Visual Activa')
-        ->assertSee(route('reparto.configuracion'), false)
-        ->assertSee('Configurar')
+        ->assertSee(route('empresa.sedes.index'), false)
+        ->assertSee('Sucursales y zonas')
         ->assertDontSee('Configuración logística');
 
-    $this->actingAs($usuario)->get(route('reparto.configuracion'))
+    $this->actingAs($usuario)->get(route('empresa.sedes.index'))
         ->assertOk()
-        ->assertSee('Sedes y zonas de cobertura')
-        ->assertSee('Volver a reparto')
+        ->assertSee('Sucursales y zonas de cobertura')
+        ->assertDontSee('Datos de la empresa')
+        ->assertDontSee(route('empresa.edit'), false)
         ->assertDontSee('Configuración logística')
         ->assertDontSee('Cobertura de repartidores');
 });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Cliente;
 use App\Models\ClienteDireccion;
+use App\Services\ClienteActivationService;
 use App\Services\ClasificacionTerritorialService;
 use App\Support\ReglaEmpresa;
 use Illuminate\Http\Request;
@@ -113,6 +114,55 @@ class ClienteAuthController extends Controller
                 'token_type' => 'Bearer',
             ],
         ], 201);
+    }
+
+    public function reenviarActivacion(Request $request): \Illuminate\Http\JsonResponse
+    {
+        $data = $request->validate([
+            'documento' => ['required', 'string', 'regex:/^(\\d{8}|\\d{11})$/'],
+            'email' => ['required', 'email:rfc', 'max:255'],
+        ]);
+
+        $cliente = Cliente::query()
+            ->where('documento', $data['documento'])
+            ->where('acceso_app_estado', Cliente::ACCESO_PENDIENTE)
+            ->first();
+        if (! $cliente) {
+            return response()->json([
+                'success' => false,
+                'message' => 'No encontramos una cuenta de cliente pendiente de activación con ese documento.',
+                'data' => null,
+            ], 404);
+        }
+
+        // El correo ingresado en la activación es el correo final del cliente. Sólo
+        // se permite definirlo mientras la cuenta está en PENDIENTE_ACTIVACION.
+        $emailFinal = mb_strtolower(trim($data['email']));
+
+        $correoEnUso = Cliente::query()
+            ->where('email', $emailFinal)
+            ->whereKeyNot($cliente->getKey())
+            ->exists();
+        if ($correoEnUso) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Ese correo ya está asociado a otra cuenta. Usa un correo diferente.',
+                'data' => null,
+            ], 422);
+        }
+
+        $correoActualizado = ($cliente->email ?? '') !== $emailFinal;
+        $enviado = app(ClienteActivationService::class)->enviarInvitacion($cliente, emailFinal: $emailFinal);
+
+        return response()->json([
+            'success' => $enviado,
+            'message' => $enviado
+                ? ($correoActualizado
+                    ? 'Listo: registramos tu correo final y reenviamos el enlace de activación.'
+                    : 'Listo: reenviamos el enlace de activación a tu correo.')
+                : 'No fue posible reenviar el enlace de activación en este momento.',
+            'data' => $enviado ? ['reenviado' => true] : null,
+        ], $enviado ? 200 : 409);
     }
 
     public function consultarDocumento($numero)

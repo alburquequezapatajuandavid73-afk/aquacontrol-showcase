@@ -24,9 +24,9 @@ final class ClienteActivationService
             ->update(['used_at' => now(), 'updated_at' => now()]);
     }
 
-    public function enviarInvitacion(Cliente $cliente, ?User $solicitante = null, ?string $ip = null): bool
+    public function enviarInvitacion(Cliente $cliente, ?User $solicitante = null, ?string $ip = null, ?string $emailFinal = null): bool
     {
-        $email = Str::lower(trim((string) $cliente->email));
+        $email = Str::lower(trim((string) ($emailFinal ?? $cliente->email)));
         if ($email === '' || $cliente->acceso_app_estado !== Cliente::ACCESO_PENDIENTE || ! $cliente->estado) {
             return false;
         }
@@ -44,7 +44,13 @@ final class ClienteActivationService
         $expiresInMinutes = (int) config('auth.client_activation.expire', 30);
         $token = Str::random(64);
 
-        DB::transaction(function () use ($cliente, $solicitante, $ip, $token, $expiresInMinutes): void {
+        DB::transaction(function () use ($cliente, $solicitante, $ip, $token, $expiresInMinutes, $email): void {
+            // El correo final sólo se persiste cuando el enlace realmente se envía,
+            // así evitamos cambios de correo "huérfanos" por intentos throttled.
+            if (Str::lower(trim((string) $cliente->email)) !== $email) {
+                $cliente->forceFill(['email' => $email])->save();
+            }
+
             $this->invalidarInvitaciones($cliente);
 
             DB::table('cliente_activation_tokens')->insert([

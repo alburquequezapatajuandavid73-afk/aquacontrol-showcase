@@ -25,10 +25,11 @@ final class ResumenPendientesRepartoService
      *     unidades_pendientes: int
      * }
      */
-    public function obtener(): array
+    public function obtener(?int $sedeId = null): array
     {
         $pendientes = Pedido::query()
-            ->where('estado_entrega', DeliveryService::PENDIENTE);
+            ->where('estado_entrega', DeliveryService::PENDIENTE)
+            ->when($sedeId !== null, fn ($query) => $query->where('pedidos.sede_id', $sedeId));
 
         $total = (clone $pendientes)->count();
         $sinClasificar = (clone $pendientes)
@@ -54,6 +55,7 @@ final class ResumenPendientesRepartoService
 
         $unidades = (int) Pedido::query()
             ->where('pedidos.estado_entrega', DeliveryService::PENDIENTE)
+            ->when($sedeId !== null, fn ($query) => $query->where('pedidos.sede_id', $sedeId))
             ->join('pedido_detalles', 'pedido_detalles.pedido_id', '=', 'pedidos.id')
             ->sum('pedido_detalles.cantidad');
         $revisionRecomendada = (clone $pendientes)
@@ -83,6 +85,7 @@ final class ResumenPendientesRepartoService
             // cupo en su lote preparado (o no tiene límite configurado).
             'repartidores_disponibles' => (int) User::query()
                 ->disponiblesParaReparto()
+                ->when($sedeId !== null, fn ($query) => $query->where('users.sede_id', $sedeId))
                 ->with('lotePendiente.entregas.pedido.detalles')
                 ->get()
                 ->filter(fn (User $repartidor): bool => ($repartidor->cupoRestante() ?? 1) > 0)

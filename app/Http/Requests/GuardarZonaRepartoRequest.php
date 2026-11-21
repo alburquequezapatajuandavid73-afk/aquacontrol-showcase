@@ -13,7 +13,10 @@ final class GuardarZonaRepartoRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->can('modulo delivery') === true;
+        // Las zonas se definen junto a la sucursal en el módulo Empresa; se conserva
+        // el acceso para los perfiles que las gestionaban desde Reparto.
+        return $this->user()?->can('modulo empresa') === true
+            || $this->user()?->can('modulo delivery') === true;
     }
 
     protected function prepareForValidation(): void

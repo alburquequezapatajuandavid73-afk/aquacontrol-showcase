@@ -48,15 +48,17 @@
                 </div>
             @elseif($enModoPlataforma)
                 <div class="rounded-xl border border-white/10 bg-white/[.04] p-3 text-xs text-slate-300">
-                    <p class="font-semibold text-white">Sin empresa seleccionada</p>
-                    <p class="mt-1">Entra a una empresa para ver y operar sus módulos con sus datos.</p>
+                    <p class="font-semibold text-white">Sin empresa elegida</p>
+                    <p class="mt-1">Los módulos de empresa abren la empresa activa más antigua. Usa «Entrar a una empresa» para cambiar de cliente.</p>
                     <a href="{{ route('plataforma.empresas.index') }}" class="mt-2 inline-block font-bold text-cyan-300 hover:text-cyan-200">Elegir empresa →</a>
                 </div>
             @else
                 <p class="mb-2 truncate px-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">Soporte · {{ $empresaGlobal?->nombre_comercial ?: $empresaGlobal?->razon_social }}</p>
             @endif
         @endif
-        @unless($enModoPlataforma)
+        @if($enModoPlataforma)
+            <p class="mb-2 mt-2 px-3 text-[10px] font-bold uppercase tracking-[.18em] text-indigo-300">Módulos de empresa</p>
+        @endif
         <div class="space-y-1">
             @can('modulo dashboard')
                 <x-sidebar-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" icon="home">Resumen</x-sidebar-link>
@@ -107,7 +109,12 @@
                     <x-sidebar-link :href="route('precios.index')" :active="request()->routeIs('precios.*')" icon="tag">Tarifas</x-sidebar-link>
                 @endcan
                 @can('modulo empresa')
-                    <x-sidebar-link :href="route('empresa.edit')" :active="request()->routeIs('empresa.*')" icon="building">Empresa</x-sidebar-link>
+                    <x-sidebar-link :href="route('empresa.edit')" :active="request()->routeIs('empresa.edit', 'empresa.update')" icon="building">Empresa</x-sidebar-link>
+                @endcan
+                @if(Auth::user()?->puedeAdministrarTerritorio())
+                    <x-sidebar-link :href="route('empresa.sedes.index')" :active="request()->routeIs('empresa.sedes.*', 'empresa.zonas.*')" icon="map">Sucursales y zonas</x-sidebar-link>
+                @endif
+                @can('modulo empresa')
                     <x-sidebar-link :href="route('apariencia.edit')" :active="request()->routeIs('apariencia.*')" icon="palette">Apariencia</x-sidebar-link>
                 @endcan
                 <!-- @can('modulo asistencia')
@@ -118,10 +125,10 @@
                 @endcan -->
                 @can('modulo usuarios')
                     <x-sidebar-link :href="route('usuarios.index')" :active="request()->routeIs('usuarios.*')" icon="users">Usuarios</x-sidebar-link>
+                    <x-sidebar-link :href="route('actividades.index')" :active="request()->routeIs('actividades.*')" icon="clock">Actividades</x-sidebar-link>
                 @endcan
             </div>
         @endcanany
-        @endunless
     </nav>
 
     <div class="shrink-0 border-t border-white/10 p-3">

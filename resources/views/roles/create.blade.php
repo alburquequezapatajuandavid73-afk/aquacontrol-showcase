@@ -8,6 +8,13 @@
             <h1 class="text-3xl font-bold text-gray-800">Crear Nuevo Rol</h1>
         </div>
 
+        @if(session('warning'))
+            <div class="mb-5 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-800" role="alert">{{ session('warning') }}</div>
+        @endif
+        @if($errors->any())
+            <div class="mb-5 rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800" role="alert">{{ $errors->first() }}</div>
+        @endif
+
         <div class="bg-white rounded-2xl shadow-md p-6 border border-gray-100">
             {{-- 🚀 PUNTO CRÍTICO 1: La ruta debe ser roles.store y el método POST --}}
             <form action="{{ route('roles.store') }}" method="POST">
@@ -18,8 +25,27 @@
                         Nombre del Rol
                     </label>
                     {{-- 🚀 PUNTO CRÍTICO 2: El atributo debe ser estrictamente name="name" --}}
-                    <input type="text" id="name" name="name" value="{{ old('name') }}" required placeholder="Ej: operador"
+                    <input type="text" id="name" name="name" value="{{ old('name') }}" required placeholder="Ej: Supervisor de reparto"
                         class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50 transition duration-200">
+                    @error('name')
+                        <p class="mt-2 text-sm font-medium text-rose-600">{{ $message }}</p>
+                    @enderror
+                    <p class="mt-2 text-xs text-slate-500">
+                        Los nombres reservados del sistema ({{ implode(', ', array_keys($systemRoles)) }}) no se pueden usar.
+                        Los roles personalizados solo los puede asignar el SuperAdmin.
+                    </p>
+                </div>
+
+                <div class="mb-6">
+                    <label for="nombre_visible" class="block text-sm font-bold text-gray-700 mb-2">
+                        Nombre visible <span class="font-normal text-slate-400">(opcional)</span>
+                    </label>
+                    <input type="text" id="nombre_visible" name="nombre_visible" value="{{ old('nombre_visible') }}" placeholder="Ej: Supervisor de reparto"
+                        class="w-full px-4 py-3 rounded-xl border border-gray-200 focus:border-blue-500 focus:ring focus:ring-blue-200 focus:ring-opacity-50 transition duration-200">
+                    @error('nombre_visible')
+                        <p class="mt-2 text-sm font-medium text-rose-600">{{ $message }}</p>
+                    @enderror
+                    <p class="mt-2 text-xs text-slate-500">Es el nombre que verá la empresa en los formularios. La clave interna seguirá siendo «{{ old('name') ?: 'la del rol' }}» y no cambia.</p>
                 </div>
 
                 <div class="mb-8">

@@ -33,7 +33,15 @@ final class TerritorioRepartoService
             }
 
             $sede = Sede::create([...Arr::except($data, ['form_context']), 'activo' => true, 'es_principal' => $principal]);
-            Actividad::registrar('reparto', 'Sede creada', "Se creó la sede {$sede->nombre} ({$sede->codigo})".($principal ? ' como sede principal.' : '.'));
+            Actividad::registrar(
+                'reparto',
+                'Sede creada',
+                "Se creó la sede {$sede->nombre} ({$sede->codigo})".($principal ? ' como sede principal.' : '.'),
+                sedeId: (int) $sede->id,
+                sujetoType: Sede::class,
+                sujetoId: (int) $sede->id,
+                nuevos: $sede->only(['codigo', 'nombre', 'direccion', 'distrito', 'latitud', 'longitud', 'es_principal', 'activo']),
+            );
 
             return $sede;
         });
@@ -65,7 +73,16 @@ final class TerritorioRepartoService
             $sede->save();
 
             if ($cambios !== []) {
-                Actividad::registrar('reparto', 'Sede actualizada', $this->descripcionCambios('sede', $sede->nombre, $anterior, $cambios));
+                Actividad::registrar(
+                    'reparto',
+                    'Sede actualizada',
+                    $this->descripcionCambios('sede', $sede->nombre, $anterior, $cambios),
+                    sedeId: (int) $sede->id,
+                    sujetoType: Sede::class,
+                    sujetoId: (int) $sede->id,
+                    anteriores: array_intersect_key($anterior, $cambios),
+                    nuevos: $cambios,
+                );
             }
 
             return $sede;
@@ -106,7 +123,16 @@ final class TerritorioRepartoService
                     ? ! Sede::query()->whereKeyNot($sede->id)->where('activo', true)->where('es_principal', true)->exists()
                     : false,
             ]);
-            Actividad::registrar('reparto', $sede->activo ? 'Sede activada' : 'Sede desactivada', "La sede {$sede->nombre} cambió a estado ".($sede->activo ? 'activo.' : 'inactivo.'));
+            Actividad::registrar(
+                'reparto',
+                $sede->activo ? 'Sede activada' : 'Sede desactivada',
+                "La sede {$sede->nombre} cambió a estado ".($sede->activo ? 'activo.' : 'inactivo.'),
+                sedeId: (int) $sede->id,
+                sujetoType: Sede::class,
+                sujetoId: (int) $sede->id,
+                anteriores: ['activo' => ! $sede->activo],
+                nuevos: ['activo' => (bool) $sede->activo],
+            );
 
             return $sede;
         });
@@ -116,7 +142,15 @@ final class TerritorioRepartoService
     {
         return DB::transaction(function () use ($data): ZonaReparto {
             $zona = ZonaReparto::create([...Arr::except($data, ['form_context']), 'activo' => true]);
-            Actividad::registrar('reparto', 'Zona creada', "Se creó la zona {$zona->nombre} ({$zona->codigo}) en la sede #{$zona->sede_id}.");
+            Actividad::registrar(
+                'reparto',
+                'Zona creada',
+                "Se creó la zona {$zona->nombre} ({$zona->codigo}) en la sede #{$zona->sede_id}.",
+                sedeId: (int) $zona->sede_id,
+                sujetoType: ZonaReparto::class,
+                sujetoId: (int) $zona->id,
+                nuevos: $zona->only(['sede_id', 'codigo', 'nombre', 'distrito', 'sector', 'prioridad_operativa', 'activo']),
+            );
 
             return $zona;
         });
@@ -141,7 +175,16 @@ final class TerritorioRepartoService
                 $zona->direccionesClientes()->update(['sede_id' => $zona->sede_id]);
             }
             if ($cambios !== []) {
-                Actividad::registrar('reparto', 'Zona actualizada', $this->descripcionCambios('zona', $zona->nombre, $anterior, $cambios));
+                Actividad::registrar(
+                    'reparto',
+                    'Zona actualizada',
+                    $this->descripcionCambios('zona', $zona->nombre, $anterior, $cambios),
+                    sedeId: (int) $zona->sede_id,
+                    sujetoType: ZonaReparto::class,
+                    sujetoId: (int) $zona->id,
+                    anteriores: array_intersect_key($anterior, $cambios),
+                    nuevos: $cambios,
+                );
             }
             if (array_intersect(array_keys($cambios), ['latitud', 'longitud', 'radio_cobertura_km']) !== []) {
                 $this->sincronizarVerificacionZona($zona);
@@ -170,7 +213,16 @@ final class TerritorioRepartoService
             if ($zona->activo) {
                 $this->sincronizarVerificacionZona($zona);
             }
-            Actividad::registrar('reparto', $zona->activo ? 'Zona activada' : 'Zona desactivada', "La zona {$zona->nombre} cambió a estado ".($zona->activo ? 'activo.' : 'inactivo.'));
+            Actividad::registrar(
+                'reparto',
+                $zona->activo ? 'Zona activada' : 'Zona desactivada',
+                "La zona {$zona->nombre} cambió a estado ".($zona->activo ? 'activo.' : 'inactivo.'),
+                sedeId: (int) $zona->sede_id,
+                sujetoType: ZonaReparto::class,
+                sujetoId: (int) $zona->id,
+                anteriores: ['activo' => ! $zona->activo],
+                nuevos: ['activo' => (bool) $zona->activo],
+            );
 
             return $zona;
         });

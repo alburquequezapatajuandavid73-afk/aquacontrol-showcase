@@ -11,6 +11,18 @@ const escala = (nombre) => Object.fromEntries(
         .map((tono) => [tono, `rgb(var(--ac-${nombre}-${tono}) / <alpha-value>)`]),
 );
 
+const escalaDe = (prefijo) => Object.fromEntries(
+    [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
+        .map((tono) => [tono, `rgb(var(--ac-${prefijo}-${tono}) / <alpha-value>)`]),
+);
+
+/**
+ * Familias de color por defecto de Tailwind que no se usan en el layout base. Se mapean a
+ * variables CSS propias (--ac-<familia>-<tono>) para que las vistas que usan bg/text/border de
+ * esas familias se adapten al modo oscuro igual que sky/cyan/slate.
+ */
+const familiasPorDefecto = ['gray', 'zinc', 'neutral', 'stone', 'red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose'];
+
 /** @type {import('tailwindcss').Config} */
 export default {
     content: [
@@ -26,6 +38,7 @@ export default {
                 cyan: escala('acento'),
                 slate: escala('neutro'),
                 menu: 'rgb(var(--ac-menu) / <alpha-value>)',
+                ...Object.fromEntries(familiasPorDefecto.map((familia) => [familia, escalaDe(familia)])),
             },
             fontFamily: {
                 sans: ['var(--ac-fuente)', 'Figtree', ...defaultTheme.fontFamily.sans],

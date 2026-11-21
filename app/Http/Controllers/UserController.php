@@ -8,6 +8,7 @@ use App\Models\RepartoLote;
 use App\Models\Sede;
 use App\Models\User;
 use App\Models\ZonaReparto;
+use App\Services\AprovisionamientoEmpresaService;
 use App\Services\SedeOperativaService;
 use App\Support\ReglaEmpresa;
 use Illuminate\Http\Request;
@@ -19,7 +20,29 @@ use Spatie\Permission\Models\Role;
 
 class UserController extends Controller
 {
-    public function __construct(private readonly SedeOperativaService $sedesOperativas) {}
+    /** Roles que un Administrador de sucursal puede asignar a su personal. */
+    private const ROLES_OPERATIVOS_ASIGNABLES = [
+        'Jefe de Planta',
+        'Almacenero',
+        'Cajero/Vendedor',
+        'Repartidor',
+    ];
+
+    /** El administrador de empresa puede administrar sucursales, no crear pares con su mismo nivel. */
+    private const ROLES_ADMIN_EMPRESA_ASIGNABLES = [
+        'Administrador de sucursal',
+        'Jefe de Planta',
+        'Almacenero',
+        'Cajero/Vendedor',
+        'Repartidor',
+    ];
+
+    private readonly SedeOperativaService $sedesOperativas;
+
+    public function __construct(SedeOperativaService $sedesOperativas)
+    {
+        $this->sedesOperativas = $sedesOperativas;
+    }
 
     /**
      * Muestra el listado de usuarios con filtros dinámicos.
@@ -28,9 +51,10 @@ class UserController extends Controller
     {
         $actor = $request->user();
         $esGlobal = $actor instanceof User && $actor->tieneAlcanceGlobal();
+        $puedeCambiarSede = $actor instanceof User && $this->sedesOperativas->puedeCambiarContexto($actor);
         $sedeContexto = $actor instanceof User ? $this->sedesOperativas->resolverDesdeRequest($request) : null;
         $sedes = Sede::query()->activas()
-            ->when(! $esGlobal && $actor instanceof User, fn ($query) => $query->whereKey($actor->sede_id))
+            ->when(! $puedeCambiarSede && $actor instanceof User, fn ($query) => $query->whereKey($actor->sede_id))
             ->withCount('usuarios')
             ->orderByDesc('es_principal')->orderBy('nombre')->get();
 
@@ -41,7 +65,7 @@ class UserController extends Controller
         } elseif (is_numeric($sedeSolicitada)) {
             $vistaSolicitada = 'sede';
         }
-        if (! $esGlobal) {
+        if (! $puedeCambiarSede) {
             $vistaSolicitada = 'mi_sede';
         } elseif ($vistaSolicitada === '') {
             $vistaSolicitada = 'todas';
@@ -73,7 +97,7 @@ class UserController extends Controller
             'estado' => ['nullable', Rule::in(['0', '1'])],
         ]);
 
-        $roles_lista = Role::query()->where('name', '!=', User::ROL_PLATAFORMA)->orderBy('name')->get();
+        $roles_lista = $this->rolesAsignables($actor, false);
 
         // El personal de soporte de la plataforma no forma parte del directorio de la empresa.
         $consultaBase = User::query()->deEmpresa()
@@ -122,17 +146,17 @@ class UserController extends Controller
 
         return view('usuarios.index', compact(
             'usuarios', 'roles_lista', 'sedes', 'sedeSeleccionada', 'mostrarTodas', 'esGlobal', 'metricas',
-            'vistaActual', 'conteosResumen', 'sedeAlta'
+            'vistaActual', 'conteosResumen', 'sedeAlta', 'puedeCambiarSede'
         ));
     }
 
     public function create(Request $request)
     {
-        $roles = Role::where('estado', 1)->where('name', '!=', User::ROL_PLATAFORMA)->get();
         $actor = $request->user();
-        $esGlobal = $actor instanceof User && $actor->tieneAlcanceGlobal();
+        $roles = $this->rolesAsignables($actor);
+        $puedeCambiarSede = $actor instanceof User && $this->sedesOperativas->puedeCambiarContexto($actor);
         $sedes = Sede::query()->where('activo', true)
-            ->when(! $esGlobal && $actor instanceof User, fn ($query) => $query->whereKey($actor->sede_id))
+            ->when(! $puedeCambiarSede && $actor instanceof User, fn ($query) => $query->whereKey($actor->sede_id))
             ->with(['zonas' => fn ($q) => $q->where('activo', true)->orderBy('nombre')])
             ->orderByDesc('es_principal')->orderBy('nombre')->get();
         $sedePreseleccionadaId = is_numeric($request->input('sede_id'))
@@ -163,8 +187,10 @@ class UserController extends Controller
             'disponible_reparto' => ['nullable', 'boolean'],
         ]);
 
-        $this->sedesOperativas->autorizarOperacion($request->user(), (int) $data['sede_id']);
+        $rolAsignado = Role::findByName((string) $data['rol'], 'web');
+        $this->autorizarRolAsignable($request, $rolAsignado);
 
+        $this->sedesOperativas->autorizarOperacion($request->user(), (int) $data['sede_id']);
         $this->validarCobertura($data);
 
         $user = DB::transaction(function () use ($request, $data) {
@@ -191,7 +217,11 @@ class UserController extends Controller
         Actividad::registrar(
             'Usuario',
             'Nuevo usuario creado',
-            "Se creó la cuenta para '{$user->usuario}' con el rol de {$request->rol}"
+            "Se creó la cuenta para '{$user->usuario}' con el rol de {$request->rol}",
+            sedeId: $user->sede_id !== null ? (int) $user->sede_id : null,
+            sujetoType: User::class,
+            sujetoId: (int) $user->id,
+            nuevos: ['rol' => $request->rol, 'sede_id' => $user->sede_id, 'estado' => (bool) $user->estado],
         );
 
         return redirect()->route('usuarios.index')->with('success', 'Usuario creado correctamente.');
@@ -202,10 +232,11 @@ class UserController extends Controller
         $usuario = User::findOrFail($id);
         $this->autorizarUsuario($request, $usuario);
         $usuario->load('zonasReparto');
-        $roles = Role::where('estado', 1)->where('name', '!=', User::ROL_PLATAFORMA)->get();
         $actor = $request->user();
+        $roles = $this->rolesAsignables($actor, true, $usuario);
+        $puedeCambiarSede = $actor instanceof User && $this->sedesOperativas->puedeCambiarContexto($actor);
         $sedes = Sede::query()->where('activo', true)
-            ->when(! $actor->tieneAlcanceGlobal(), fn ($query) => $query->whereKey($actor->sede_id))
+            ->when(! $puedeCambiarSede, fn ($query) => $query->whereKey($actor->sede_id))
             ->with(['zonas' => fn ($q) => $q->where('activo', true)->orderBy('nombre')])
             ->orderByDesc('es_principal')->orderBy('nombre')->get();
 
@@ -232,6 +263,9 @@ class UserController extends Controller
             'capacidad_vehiculo_unidades' => ['nullable', 'integer', 'min:1', 'max:9999'],
             'disponible_reparto' => ['nullable', 'boolean'],
         ]);
+        $rolAsignadoActual = Role::findByName((string) $data['rol'], 'web');
+        $this->autorizarRolAsignable($request, $rolAsignadoActual, $user);
+
         $this->sedesOperativas->autorizarOperacion($request->user(), (int) $data['sede_id']);
         $this->validarCobertura($data);
         // Procesamos el estado: si viene marcado es 1, si no viene en el request es 0
@@ -270,6 +304,11 @@ class UserController extends Controller
             'Usuario',
             'Usuario actualizado',
             "Se actualizó '{$user->usuario}'. Rol: {$anterior['rol']} → {$data['rol']}; sede: ".($anterior['sede_id'] ?? 'sin sede')." → {$data['sede_id']}; estado: ".($anterior['estado'] ? 'activo' : 'inactivo').' → '.($estadoReal ? 'activo' : 'inactivo').'.',
+            sedeId: (int) $data['sede_id'],
+            sujetoType: User::class,
+            sujetoId: (int) $user->id,
+            anteriores: $anterior,
+            nuevos: ['rol' => $data['rol'], 'sede_id' => (int) $data['sede_id'], 'estado' => (bool) $estadoReal],
         );
 
         return redirect()->route('usuarios.index')->with('success', 'Usuario actualizado correctamente.');
@@ -294,26 +333,142 @@ class UserController extends Controller
             return $user;
         });
 
-        Actividad::registrar('Usuario', $user->estado ? 'Usuario habilitado' : 'Usuario deshabilitado', "La cuenta '{$user->usuario}' cambió a estado ".($user->estado ? 'activo.' : 'inactivo.'));
+        Actividad::registrar(
+            'Usuario',
+            $user->estado ? 'Usuario habilitado' : 'Usuario deshabilitado',
+            "La cuenta '{$user->usuario}' cambió a estado ".($user->estado ? 'activo.' : 'inactivo.'),
+            sedeId: $user->sede_id !== null ? (int) $user->sede_id : null,
+            sujetoType: User::class,
+            sujetoId: (int) $user->id,
+            anteriores: ['estado' => ! $user->estado],
+            nuevos: ['estado' => (bool) $user->estado],
+        );
 
         $mensaje = $user->estado ? 'Usuario habilitado correctamente.' : 'Usuario deshabilitado del sistema.';
 
         return redirect()->route('usuarios.index')->with('success', $mensaje);
     }
 
+    /**
+     * Devuelve los roles que el actor puede visualizar/asignar desde el módulo.
+     * El rol actual de un administrador solo se conserva al editar su propia cuenta;
+     * nunca se ofrece para crear otra cuenta del mismo nivel.
+     */
+    private function rolesAsignables(?User $actor, bool $soloActivos = true, ?User $objetivo = null)
+    {
+        $nombresPermitidos = $this->nombresRolesAsignables($actor, $objetivo);
+
+        $consulta = Role::query()
+            ->whereIn('name', $nombresPermitidos)
+            ->with('permissions')
+            ->orderBy('name');
+
+        if ($soloActivos) {
+            $consulta->where('estado', true);
+        }
+
+        return $consulta->get();
+    }
+
+    /**
+     * Lista blanca centralizada de roles asignables según el actor.
+     * SuperAdmin puede asignar roles empresariales (nunca otro SuperAdmin) dentro
+     * del contexto de empresa; el administrador de empresa no puede crear otro
+     * administrador de empresa; el administrador de sucursal solo asigna roles
+     * operativos de su sede.
+     *
+     * @return list<string>
+     */
+    private function nombresRolesAsignables(?User $actor, ?User $objetivo = null): array
+    {
+        abort_unless($actor instanceof User, 403, 'No tiene autorización para gestionar usuarios.');
+
+        if ($actor->tieneAlcanceGlobal()) {
+            return Role::query()
+                ->where('name', '!=', User::ROL_PLATAFORMA)
+                ->pluck('name')
+                ->all();
+        }
+
+        if ($actor->hasRole(AprovisionamientoEmpresaService::ROL_ADMINISTRADOR_EMPRESA)) {
+            $permitidos = self::ROLES_ADMIN_EMPRESA_ASIGNABLES;
+
+            // Permite conservar el rol propio al editar la cuenta del administrador,
+            // pero no asignarlo a una segunda cuenta.
+            if ($objetivo !== null
+                && $objetivo->is($actor)
+                && $objetivo->hasRole(AprovisionamientoEmpresaService::ROL_ADMINISTRADOR_EMPRESA)) {
+                $permitidos[] = AprovisionamientoEmpresaService::ROL_ADMINISTRADOR_EMPRESA;
+            }
+
+            return $permitidos;
+        }
+
+        if ($this->sedesOperativas->esAdministradorSucursal($actor)) {
+            $permitidos = self::ROLES_OPERATIVOS_ASIGNABLES;
+
+            // Evita que el formulario de edición del propio administrador de sucursal
+            // lo obligue a degradar su rol para guardar otros datos de su cuenta.
+            if ($objetivo !== null
+                && $objetivo->is($actor)
+                && $objetivo->hasRole(AprovisionamientoEmpresaService::ROL_ADMINISTRADOR_SUCURSAL)) {
+                $permitidos[] = AprovisionamientoEmpresaService::ROL_ADMINISTRADOR_SUCURSAL;
+            }
+
+            return $permitidos;
+        }
+
+        // El actor puede consultar el directorio (permiso de módulo) sin tener
+        // capacidad de asignar roles. En ese caso la lista queda vacía; las
+        // operaciones de escritura siguen protegidas por la lista blanca.
+        return [];
+    }
+
+    /** Impide asignar un rol que no esté en la lista blanca del actor. */
+    private function autorizarRolAsignable(Request $request, Role $rol, ?User $objetivo = null): void
+    {
+        $actor = $request->user();
+        $permitidos = $this->nombresRolesAsignables($actor instanceof User ? $actor : null, $objetivo);
+
+        abort_unless(
+            in_array($rol->name, $permitidos, true),
+            403,
+            'No tiene autorización para asignar el rol seleccionado.'
+        );
+    }
+
     private function autorizarUsuario(Request $request, User $usuario): void
     {
         abort_if($usuario->empresa_id === null || $usuario->tieneAlcanceGlobal(), 403, 'El personal de soporte se gestiona desde el panel de plataforma.');
 
+        $actor = $request->user();
+        abort_unless($actor instanceof User, 403, 'No tiene autorización para gestionar usuarios.');
+
+        // Un administrador de empresa no puede administrar la cuenta de otro administrador
+        // de empresa. Su propia cuenta sí puede editarse conservando el mismo rol.
+        if ($usuario->hasRole(AprovisionamientoEmpresaService::ROL_ADMINISTRADOR_EMPRESA)
+            && ! $actor->tieneAlcanceGlobal()
+            && ! $usuario->is($actor)) {
+            abort(403, 'Solo SuperAdmin puede gestionar otra cuenta de Administrador de empresa.');
+        }
+
+        // Un administrador de sucursal no puede modificar la cuenta de otro administrador
+        // de sucursal, aunque pertenezca a la misma sede.
+        if ($usuario->hasRole(AprovisionamientoEmpresaService::ROL_ADMINISTRADOR_SUCURSAL)
+            && $this->sedesOperativas->esAdministradorSucursal($actor)
+            && ! $usuario->is($actor)) {
+            abort(403, 'Un administrador de sucursal no puede gestionar otra cuenta con el mismo nivel.');
+        }
+
         if (! $usuario->sede_id) {
-            if (! $request->user()->tieneAlcanceGlobal()) {
+            if (! $this->sedesOperativas->puedeCambiarContexto($actor)) {
                 abort(403, 'No tiene autorización para gestionar usuarios sin sede.');
             }
 
             return;
         }
 
-        $this->sedesOperativas->autorizarOperacion($request->user(), (int) $usuario->sede_id);
+        $this->sedesOperativas->autorizarOperacion($actor, (int) $usuario->sede_id);
     }
 
     private function validarCobertura(array $data): void

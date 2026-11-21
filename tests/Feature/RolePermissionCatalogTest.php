@@ -145,6 +145,7 @@ it('mantiene las rutas operativas críticas protegidas por el permiso de su mód
         'cobranzas.index' => 'permission:modulo ventas',
         'pedidos.index' => 'permission:modulo delivery',
         'reparto.configuracion' => 'permission:modulo delivery',
+        'empresa.sedes.index' => 'permission:modulo empresa|modulo delivery',
         'usuarios.index' => 'permission:modulo usuarios',
         'roles.index' => 'permission:modulo roles',
     ];

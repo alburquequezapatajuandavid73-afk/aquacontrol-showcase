@@ -226,6 +226,7 @@ final class ClasificacionTerritorialService
                 ]);
             }
             $territorio = $this->clasificar($direccion->zona_reparto_id);
+            $territorio = $this->heredarSedeDelCliente($territorio, $cliente);
 
             return [
                 'cliente_direccion_id' => $direccion->id,
@@ -254,6 +255,7 @@ final class ClasificacionTerritorialService
             ? (int) $datos['zona_reparto_id']
             : ($cliente->zona_reparto_id ? (int) $cliente->zona_reparto_id : null);
         $territorio = $this->clasificar($zonaId);
+        $territorio = $this->heredarSedeDelCliente($territorio, $cliente);
         $latitud = $datos['latitud_entrega'] ?? $cliente->latitud;
         $longitud = $datos['longitud_entrega'] ?? $cliente->longitud;
         $tieneUbicacion = $latitud !== null && $longitud !== null;
@@ -288,6 +290,30 @@ final class ClasificacionTerritorialService
             'distancia_zona_entrega_km' => $evaluacion['distancia_km'],
             'radio_zona_entrega_km' => $evaluacion['radio_km'],
         ];
+    }
+
+    /**
+     * Si la dirección no tiene una zona clasificada, el pedido hereda la sede
+     * del cliente para no quedar huérfano y salir del alcance de su sucursal.
+     *
+     * @param  array<string, mixed>  $territorio
+     * @return array<string, mixed>
+     */
+    private function heredarSedeDelCliente(array $territorio, Cliente $cliente): array
+    {
+        if (! empty($territorio['sede_id']) || $cliente->sede_id === null) {
+            return $territorio;
+        }
+
+        $sede = $cliente->relationLoaded('sede') ? $cliente->sede : $cliente->sede()->first();
+        if ($sede === null || ! $sede->activo) {
+            return $territorio;
+        }
+
+        $territorio['sede_id'] = (int) $sede->getKey();
+        $territorio['sede_nombre'] = $sede->nombre;
+
+        return $territorio;
     }
 
     /** @param array<string, mixed> $datos @return array<string, mixed> */
@@ -443,15 +469,22 @@ final class ClasificacionTerritorialService
 
     private function sincronizarLegacy(ClienteDireccion $direccion): void
     {
-        Cliente::query()->whereKey($direccion->cliente_id)->update([
+        $datos = [
             'direccion' => $direccion->direccion,
             'referencia' => $direccion->referencia,
-            'sede_id' => $direccion->sede_id,
             'zona_reparto_id' => $direccion->zona_reparto_id,
             'distrito' => $direccion->distrito,
             'sector' => $direccion->sector,
             'latitud' => $direccion->latitud,
             'longitud' => $direccion->longitud,
-        ]);
+        ];
+
+        // Una dirección sin zona no debe borrar la sucursal ya asignada al
+        // cliente; de hacerlo, el cliente saldría del alcance de su sucursal.
+        if ($direccion->sede_id !== null) {
+            $datos['sede_id'] = $direccion->sede_id;
+        }
+
+        Cliente::query()->whereKey($direccion->cliente_id)->update($datos);
     }
 }

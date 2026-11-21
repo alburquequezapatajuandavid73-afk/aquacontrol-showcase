@@ -13,7 +13,7 @@
                 </div>
 
                 @if($borrador)
-                    <button type="button" @click="abrirBorrador()" class="btn-primary justify-center">Continuar borrador</button>
+                    <button type="button" @click="abrirEditor()" class="btn-primary justify-center">Continuar borrador</button>
                 @else
                     <button type="button" @click="modalNueva=true" class="btn-primary justify-center">+ Nueva versión</button>
                 @endif
@@ -40,7 +40,7 @@
                     </div>
 
                     @if($borrador)
-                        <button type="button" @click="abrirBorrador()" class="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-black text-slate-950">Abrir borrador</button>
+                        <button type="button" @click="abrirEditor()" class="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-black text-slate-950">Abrir borrador</button>
                     @else
                         <form method="POST" action="{{ route('precios.borradores.store') }}">
                             @csrf
@@ -165,7 +165,7 @@
                                             <button type="button" @click="abrirDetalle({{ Illuminate\Support\Js::from($versionParaVisor) }})" class="rounded-lg border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-black text-blue-700 transition hover:bg-blue-100">Ver precios</button>
                                             @if($version->estado === 'HISTORICA')
                                                 @if($borrador)
-                                                    <button type="button" @click="abrirBorrador()" class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-400" title="Finaliza el borrador actual antes de crear otro">Borrador pendiente</button>
+                                                    <button type="button" @click="abrirEditor()" class="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-400" title="Finaliza el borrador actual antes de crear otro">Borrador pendiente</button>
                                                 @else
                                                     <form method="POST" action="{{ route('precios.activar', $version->id) }}">
                                                         @csrf
@@ -219,7 +219,7 @@
                     </div>
                     <div class="flex flex-col gap-2 sm:flex-row">
                         <button type="button" @click="confirmarDescarte=true" class="btn-secondary justify-center text-rose-600">Descartar</button>
-                        <button type="button" @click="abrirBorrador()" class="btn-primary justify-center">Abrir editor de precios</button>
+                        <button type="button" @click="abrirEditor()" class="btn-primary justify-center">Abrir editor de precios</button>
                     </div>
                 </section>
 
@@ -560,11 +560,11 @@
                                 <footer class="shrink-0 border-t border-slate-100 bg-slate-50 px-5 py-4 sm:px-7">
                                     <div x-show="paso===1" class="flex items-center justify-between gap-3">
                                         <button type="button" @click="modalBorrador=false" class="btn-secondary justify-center">Cancelar</button>
-                                        <button type="button" @click="continuarPaso()" class="btn-primary justify-center">Continuar a precios <i class="fas fa-arrow-right ml-2"></i></button>
+                                        <button type="button" @click="siguiente()" class="btn-primary justify-center">Continuar a precios <i class="fas fa-arrow-right ml-2"></i></button>
                                     </div>
 
                                     <div x-show="paso===2" class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                        <button type="button" @click="paso=1" class="btn-secondary justify-center"><i class="fas fa-arrow-left mr-2"></i> Atrás</button>
+                                        <button type="button" @click="volver()" class="btn-secondary justify-center"><i class="fas fa-arrow-left mr-2"></i> Atrás</button>
                                         <div class="flex flex-col gap-2 sm:flex-row">
                                             <button type="submit" class="btn-secondary justify-center"><i class="fas fa-save mr-2"></i> Guardar borrador</button>
                                             <button type="button" @click="prepararPublicacion()" class="btn-primary justify-center">Revisar cambios <i class="fas fa-arrow-right ml-2"></i></button>
@@ -771,9 +771,19 @@
                 canalPorcentaje: 'todos',
                 porcentaje: '',
 
-                abrirBorrador() {
+                abrirEditor() {
                     this.paso = 1;
                     this.modalBorrador = true;
+                    this.confirmarPublicacion = false;
+                },
+
+                siguiente() {
+                    if (!this.validarPasoUno()) return;
+                    this.paso = 2;
+                },
+
+                volver() {
+                    this.paso = 1;
                     this.confirmarPublicacion = false;
                 },
 
@@ -793,11 +803,6 @@
                     }
 
                     return true;
-                },
-
-                continuarPaso() {
-                    if (!this.validarPasoUno()) return;
-                    this.paso = 2;
                 },
 
                 abrirDetalle(tarifa) {

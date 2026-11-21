@@ -40,6 +40,11 @@ final class VerificacionPagoPedidoService
                 'Comprobante de pago verificado',
                 "{$pedido->codigo_comprobante}: comprobante digital confirmado antes de planificación.",
                 $actorId,
+                $pedido->sede_id !== null ? (int) $pedido->sede_id : null,
+                Pedido::class,
+                (int) $pedido->id,
+                ['estado_verificacion_pago' => Pedido::PAGO_PENDIENTE_REVISION],
+                ['estado_verificacion_pago' => Pedido::PAGO_VERIFICADO],
             );
 
             return $pedido->refresh();
@@ -63,13 +68,18 @@ final class VerificacionPagoPedidoService
                 ]);
             }
 
-            $cancelado = $this->pedidos->cancelar($pedido, $actorId, $motivo);
+            $cancelado = $this->pedidos->cancelar($pedido, $actorId, $motivo, Pedido::CANCELACION_PAGO);
 
             Actividad::registrar(
                 'pedido',
                 'Comprobante de pago descartado',
                 "{$cancelado->codigo_comprobante}: comprobante digital descartado; reserva liberada. Motivo: {$motivo}",
                 $actorId,
+                $cancelado->sede_id !== null ? (int) $cancelado->sede_id : null,
+                Pedido::class,
+                (int) $cancelado->id,
+                ['estado_verificacion_pago' => Pedido::PAGO_PENDIENTE_REVISION],
+                ['estado_verificacion_pago' => Pedido::PAGO_OBSERVADO, 'motivo' => $motivo],
             );
 
             return $cancelado;

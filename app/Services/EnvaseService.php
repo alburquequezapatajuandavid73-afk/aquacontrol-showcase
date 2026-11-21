@@ -29,6 +29,22 @@ final class EnvaseService
         return (int) ($insumo->tipo_envase_id ?: $this->tipoPredeterminado()->id);
     }
 
+    /**
+     * Indica si un envase genera custodia en el cliente.
+     *
+     * Solo los envases retornables se recuperan y, por tanto, se controlan como
+     * saldo en poder del cliente. Un envase descartable se vende y no se
+     * devuelve: sale físicamente de la planta pero no debe sumar a la custodia.
+     */
+    public function generaCustodia(TipoEnvase|int|null $tipo): bool
+    {
+        $tipo = $tipo instanceof TipoEnvase
+            ? $tipo
+            : ($tipo !== null ? TipoEnvase::query()->find($tipo) : null);
+
+        return $tipo !== null && (bool) $tipo->retornable;
+    }
+
     public function inventarioPlanta(int $tipoEnvaseId): Inventario
     {
         $tipo = TipoEnvase::query()->findOrFail($tipoEnvaseId);

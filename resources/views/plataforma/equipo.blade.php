@@ -5,7 +5,7 @@
                 <div>
                     <p class="text-xs font-black uppercase tracking-[0.2em] text-sky-700">Plataforma</p>
                     <h1 class="mt-1 text-2xl font-black text-slate-900">Equipo de soporte</h1>
-                    <p class="mt-1 text-sm text-slate-500">Personas con acceso a todas las empresas. No aparecen en los usuarios de ninguna empresa.</p>
+                    <p class="mt-1 text-sm text-slate-500">Personas con acceso a todas las empresas. No aparecen en los usuarios de ninguna empresa. Crear una cuenta exige confirmar tu contraseña y queda auditado.</p>
                 </div>
                 <button type="button" @click="nuevo = !nuevo" class="btn-primary justify-center">+ Agregar persona</button>
             </header>
@@ -32,6 +32,10 @@
                 </label>
                 <label class="block text-xs font-black uppercase text-slate-600">Confirmar contraseña
                     <input type="password" name="password_confirmation" required autocomplete="new-password" class="mt-1 w-full rounded-xl border-slate-300 text-sm">
+                </label>
+                <label class="block rounded-2xl border border-amber-200 bg-amber-50/70 p-4 text-xs font-black uppercase text-amber-900 sm:col-span-2">Tu contraseña actual (obligatoria)
+                    <input type="password" name="current_password" required autocomplete="current-password" class="mt-1 w-full rounded-xl border-amber-300 bg-white text-sm">
+                    <span class="mt-1 block text-[11px] font-normal normal-case text-amber-800">Confirma tu contraseña para autorizar una cuenta con acceso total. La operación queda registrada en la auditoría de plataforma.</span>
                 </label>
                 <div class="flex justify-end gap-3 sm:col-span-2">
                     <button type="button" @click="nuevo = false" class="btn-secondary justify-center">Cancelar</button>

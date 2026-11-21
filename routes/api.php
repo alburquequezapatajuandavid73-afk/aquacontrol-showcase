@@ -28,6 +28,7 @@ Route::middleware('empresa.contexto')->group(function (): void {
     Route::get('/empresa/identidad', IdentidadEmpresaController::class)->middleware('throttle:60,1');
     Route::post('/password/forgot', [MobilePasswordResetController::class, 'requestCode'])->middleware('throttle:5,1');
     Route::post('/password/reset', [MobilePasswordResetController::class, 'reset'])->middleware('throttle:10,1');
+    Route::post('/cliente/activacion/reenviar', [ClienteAuthController::class, 'reenviarActivacion'])->middleware('throttle:5,1');
 });
 
 Route::middleware(['auth:sanctum', 'throttle:120,1', 'empresa.contexto'])->group(function (): void {

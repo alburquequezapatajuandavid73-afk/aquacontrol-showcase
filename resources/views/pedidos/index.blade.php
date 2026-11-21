@@ -173,7 +173,7 @@ return $item;
                     Centro de reparto
                 </a>
 
-                <button type="button" onclick="window.close()" class="rounded-lg bg-white px-3 py-1.5 text-[10px] font-black text-slate-900 transition hover:bg-cyan-300">
+                <button type="button" onclick="window.close()" class="hidden rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[10px] font-black text-slate-200 transition hover:bg-white/10 sm:inline-flex">
                     Cerrar ventana
                 </button>
             </div>
@@ -220,7 +220,7 @@ return $item;
             <div class="relative order-1 h-[55dvh] shrink-0 lg:order-2 lg:h-auto lg:min-h-0">
                 <div data-map-canvas class="h-full w-full" role="application" aria-label="Mapa de rutas de reparto"></div>
 
-                <button type="button" data-map-fit class="absolute right-4 top-4 z-[500] rounded-xl bg-white px-3 py-2 text-[10px] font-black text-slate-800 shadow-lg transition hover:bg-cyan-50">
+                <button type="button" data-map-fit class="absolute right-4 top-4 z-[500] rounded-xl bg-white px-3 py-2 text-[10px]   shadow-lg transition hover:bg-cyan-50" class="hidden rounded-lg border border-white/15 bg-white/5 px-3 py-1.5 text-[10px] font-black text-slate-200 transition hover:bg-white/10 sm:inline-flex">
                     Ajustar rutas
                 </button>
 
@@ -377,9 +377,9 @@ cambiarOrigen(valor) {
                             <span class="mt-0.5 block">{{ $sedeOperativa?->nombre ?? 'Pendiente de asignar' }}</span>
                         </div>
 
-                        <a href="{{ route('pedidos.index', ['estado' => 'cancelado']) }}" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-700 transition hover:bg-rose-100">
-                            <span aria-hidden="true">✕</span>
-                            Descartados
+                        <a href="{{ route('pedidos.incidencias') }}" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-700 transition hover:bg-rose-100">
+                            <span aria-hidden="true">!</span>
+                            Incidencias
                         </a>
 
                         <button type="button" onclick="window.open('{{ $urlMapa }}', '_blank', 'noopener')" class="btn-secondary justify-center whitespace-nowrap">
@@ -387,10 +387,12 @@ cambiarOrigen(valor) {
                             Ver mapa
                         </button>
 
-                        <a href="{{ route('reparto.configuracion') }}" class="btn-secondary justify-center whitespace-nowrap">
-                            <span aria-hidden="true">⚙</span>
-                            Configurar
-                        </a>
+                        @if(Auth::user()?->puedeAdministrarTerritorio())
+                            <a href="{{ route('empresa.sedes.index') }}" class="btn-secondary justify-center whitespace-nowrap">
+                                <span aria-hidden="true">⚙</span>
+                                Sucursales y zonas
+                            </a>
+                        @endif
                     </div>
                 </div>
             </header>
@@ -421,12 +423,10 @@ cambiarOrigen(valor) {
                             Volver a asignación
                         </a>
 
-                        @if($estadoActual !== 'cancelado')
-                        <a href="{{ route('pedidos.index', ['estado' => 'cancelado']) }}" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-700 transition hover:bg-rose-100">
-                            <span aria-hidden="true">✕</span>
-                            Descartados
+                        <a href="{{ route('pedidos.incidencias') }}" class="inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-black text-rose-700 transition hover:bg-rose-100">
+                            <span aria-hidden="true">!</span>
+                            Incidencias
                         </a>
-                        @endif
 
                         <button type="button" onclick="window.open('{{ $urlMapa }}', '_blank', 'noopener')" class="btn-secondary justify-center whitespace-nowrap">
                             <span aria-hidden="true">◉</span>
@@ -1456,7 +1456,7 @@ cambiarOrigen(valor) {
             class="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-3 sm:px-6 sm:pb-5"
             role="region"
             aria-label="Pedidos seleccionados para asignar">
-            <div class="pointer-events-auto mx-auto flex w-full max-w-4xl flex-col gap-2.5 rounded-2xl border border-slate-700/80 bg-slate-900/95 p-2.5 shadow-2xl shadow-slate-950/40 backdrop-blur sm:flex-row sm:items-center sm:gap-4 sm:px-3.5">
+            <div  class="pointer-events-auto mx-auto flex w-full max-w-4xl flex-col gap-2.5 rounded-2xl border border-slate-700/80 bg-slate-900/95 p-2.5 shadow-2xl shadow-slate-950/40 backdrop-blur sm:flex-row sm:items-center sm:gap-4 sm:px-3.5">
 
                 <div class="flex min-w-0 flex-1 items-center gap-3">
                     <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500 text-sm font-black tabular-nums text-white" x-text="seleccionados.length" aria-hidden="true"></span>
@@ -1672,7 +1672,15 @@ cambiarOrigen(valor) {
 
                 <p class="mt-2 text-center text-sm text-slate-600">El pedido <strong x-text="cancelar?.codigo"></strong> no será eliminado. Se liberará su reserva de stock y quedará registrado para auditoría.</p>
 
-                <label class="mt-5 block text-xs font-black uppercase tracking-wide text-slate-600">Motivo obligatorio
+                <label class="mt-5 block text-xs font-black uppercase tracking-wide text-slate-600">Categoría
+                    <select name="categoria_cancelacion" class="mt-2 w-full rounded-2xl border-slate-200 text-sm">
+                        @foreach(\App\Models\Pedido::etiquetasCancelacion() as $valor => $etiqueta)
+                            <option value="{{ $valor }}" @selected($valor === \App\Models\Pedido::CANCELACION_OTRO)>{{ $etiqueta }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
+                <label class="mt-4 block text-xs font-black uppercase tracking-wide text-slate-600">Motivo obligatorio
 
                     <textarea name="motivo_cancelacion" required minlength="10" maxlength="500" rows="4" class="mt-2 w-full rounded-2xl border-slate-200 text-sm" placeholder="Ej. pago no verificable, pedido duplicado, solicitud del cliente o dirección no atendida"></textarea>
 

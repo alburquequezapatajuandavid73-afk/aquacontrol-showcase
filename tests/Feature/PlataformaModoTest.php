@@ -29,17 +29,19 @@ it('inicia la sesión del soporte en el panel de plataforma', function (): void 
         ->assertRedirect(route('plataforma.dashboard', absolute: false));
 });
 
-it('lleva al soporte a su propio panel mientras no elija una empresa', function (): void {
+it('abre los módulos de la empresa por defecto cuando el soporte no elige empresa', function (): void {
     $this->actingAs($this->soporte)->get(route('dashboard'))
-        ->assertRedirect(route('plataforma.dashboard'));
+        ->assertOk()
+        ->assertSee('Modo soporte')
+        ->assertSee('Agua Norte')
+        ->assertSee('Punto de venta');
 
     $this->actingAs($this->soporte)->get(route('plataforma.dashboard'))
         ->assertOk()
         ->assertSee('Panel de plataforma')
         ->assertSee('Empresas por ventas del mes')
-        ->assertSee('Sin empresa seleccionada')
-        ->assertDontSee('Punto de venta')
-        ->assertDontSee('Modo soporte');
+        ->assertSee('Sin empresa elegida')
+        ->assertSee('Punto de venta');
 });
 
 it('separa los colores de la plataforma de los de la empresa en soporte', function (): void {
@@ -59,10 +61,29 @@ it('separa los colores de la plataforma de los de la empresa en soporte', functi
         ->assertSee('--ac-menu: 17 24 39;', false);
 });
 
+it('permite al soporte abrir y crear sucursales sin elegir empresa', function (): void {
+    $this->actingAs($this->soporte)->get(route('empresa.sedes.index'))
+        ->assertOk()
+        ->assertSee('Planta Norte');
+
+    $this->actingAs($this->soporte)->post(route('empresa.sedes.store'), [
+        'codigo' => 'NORTE-02',
+        'nombre' => 'Sucursal Norte 2',
+        'direccion' => 'Av. Norte 200',
+        'distrito' => 'Norte',
+        'es_principal' => '0',
+    ])->assertRedirect();
+
+    expect(Sede::query()->where('codigo', 'NORTE-02')->exists())->toBeTrue();
+});
+
 it('gestiona el equipo de soporte sin exponerlo a las empresas', function (): void {
+    $this->soporte->forceFill(['password' => 'ClaveSegura123'])->save();
+
     $this->actingAs($this->soporte)->post(route('plataforma.equipo.store'), [
         'usuario' => 'soporte.dos', 'email' => 'soporte.dos@plataforma.test', 'dni' => '70880002',
         'password' => 'ClaveSegura123', 'password_confirmation' => 'ClaveSegura123',
+        'current_password' => 'ClaveSegura123',
     ])->assertSessionHas('success');
 
     $nuevo = User::entreEmpresas()->where('usuario', 'soporte.dos')->firstOrFail();
@@ -128,12 +149,13 @@ it('permite al soporte personalizar cualquier empresa y sus sucursales desde su 
     expect($sedeSur->refresh()->apariencia)->toBeNull();
 });
 
-it('muestra las pantallas de plataforma sin mezclar el menú de la empresa abierta', function (): void {
+it('muestra las pantallas de plataforma junto a los módulos de empresa', function (): void {
     $this->actingAs($this->soporte)->post(route('plataforma.empresas.entrar', $this->empresa));
 
     $this->actingAs($this->soporte)->get(route('plataforma.apariencia.edit'))
         ->assertOk()
         ->assertSee('Empresa abierta en soporte')
-        ->assertDontSee('Punto de venta')
+        ->assertSee('Módulos de empresa')
+        ->assertSee('Punto de venta')
         ->assertDontSee('Seleccionar sede');
 });

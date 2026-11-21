@@ -124,6 +124,129 @@ it('mantiene el alta comercial sin correo pero no habilita acceso móvil', funct
     Notification::assertNothingSent();
 });
 
+it('reenvia el enlace de activación cuando el cliente lo solicita desde la ayuda', function (): void {
+    Notification::fake();
+    $operador = User::factory()->create();
+    $this->withoutMiddleware()->actingAs($operador)->post(route('clientes.store'), [
+        'tipo_cliente' => 'Persona',
+        'nombre' => 'Cliente Reactivo',
+        'documento' => '74440006',
+        'telefono' => '987654326',
+        'email' => 'reactivo@example.test',
+        'condicion_pago' => 'Contado',
+        'comprobante_predeterminado' => 'Boleta',
+    ])->assertRedirect();
+    Notification::assertSentOnDemand(ClienteActivationLink::class, tokenActivacionEnviado());
+    $cliente = Cliente::query()->where('documento', '74440006')->firstOrFail();
+
+    $this->postJson('/api/cliente/activacion/reenviar', [
+        'documento' => '123456789',
+        'email' => 'reactivo@example.test',
+    ])->assertUnprocessable();
+
+    // El correo final es obligatorio para definir el contacto de trabajo.
+    $this->postJson('/api/cliente/activacion/reenviar', [
+        'documento' => '74440006',
+    ])->assertUnprocessable();
+
+    $this->travel(61)->seconds();
+    $this->postJson('/api/cliente/activacion/reenviar', [
+        'documento' => '74440006',
+        'email' => 'reactivo@example.test',
+    ])->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonStructure(['data' => ['reenviado']]);
+
+    expect(DB::table('cliente_activation_tokens')->where('cliente_id', $cliente->id)->whereNull('used_at')->count())->toBe(1);
+});
+
+it('reenvia el enlace de activacion al correo final indicado cuando el cliente define su email de trabajo', function (): void {
+    Notification::fake();
+    $operador = User::factory()->create();
+    $this->withoutMiddleware()->actingAs($operador)->post(route('clientes.store'), [
+        'tipo_cliente' => 'Persona',
+        'nombre' => 'Cliente Email Final',
+        'documento' => '74440007',
+        'telefono' => '987654327',
+        'email' => 'anterior@example.test',
+        'condicion_pago' => 'Contado',
+        'comprobante_predeterminado' => 'Boleta',
+    ])->assertRedirect();
+    $cliente = Cliente::query()->where('documento', '74440007')->firstOrFail();
+
+    $this->travel(61)->seconds();
+    $this->postJson('/api/cliente/activacion/reenviar', [
+        'documento' => '74440007',
+        'email' => 'final-work@example.test',
+    ])->assertOk()
+        ->assertJsonPath('success', true)
+        ->assertJsonStructure(['data' => ['reenviado']]);
+
+    expect($cliente->fresh()->email)->toBe('final-work@example.test');
+    expect(DB::table('cliente_activation_tokens')->where('cliente_id', $cliente->id)->whereNull('used_at')->count())->toBe(1);
+});
+
+it('rechaza un correo final que ya pertenece a otra cuenta', function (): void {
+    Notification::fake();
+    $operador = User::factory()->create();
+
+    $this->withoutMiddleware()->actingAs($operador)->post(route('clientes.store'), [
+        'tipo_cliente' => 'Persona',
+        'nombre' => 'Cliente Dueno Correo',
+        'documento' => '74440008',
+        'telefono' => '987654328',
+        'email' => 'dueno@example.test',
+        'condicion_pago' => 'Contado',
+        'comprobante_predeterminado' => 'Boleta',
+    ])->assertRedirect();
+
+    $this->withoutMiddleware()->actingAs($operador)->post(route('clientes.store'), [
+        'tipo_cliente' => 'Persona',
+        'nombre' => 'Cliente Otro Correo',
+        'documento' => '74440009',
+        'telefono' => '987654329',
+        'email' => 'otro@example.test',
+        'condicion_pago' => 'Contado',
+        'comprobante_predeterminado' => 'Boleta',
+    ])->assertRedirect();
+
+    $cliente = Cliente::query()->where('documento', '74440009')->firstOrFail();
+
+    $this->travel(61)->seconds();
+    $this->postJson('/api/cliente/activacion/reenviar', [
+        'documento' => '74440009',
+        'email' => 'dueno@example.test',
+    ])->assertStatus(422);
+
+    expect($cliente->fresh()->email)->toBe('otro@example.test');
+});
+
+it('no cambia el correo final cuando el reenvio aun esta limitado por throttle', function (): void {
+    Notification::fake();
+    $operador = User::factory()->create();
+
+    $this->withoutMiddleware()->actingAs($operador)->post(route('clientes.store'), [
+        'tipo_cliente' => 'Persona',
+        'nombre' => 'Cliente Throttle',
+        'documento' => '74440010',
+        'telefono' => '987654330',
+        'email' => 'base@example.test',
+        'condicion_pago' => 'Contado',
+        'comprobante_predeterminado' => 'Boleta',
+    ])->assertRedirect();
+
+    $cliente = Cliente::query()->where('documento', '74440010')->firstOrFail();
+
+    // Recién creado ya existe un token vigente: el reenvío debe rechazarse y el
+    // correo final no debe cambiar sin que se envíe un nuevo enlace.
+    $this->postJson('/api/cliente/activacion/reenviar', [
+        'documento' => '74440010',
+        'email' => 'nuevo@example.test',
+    ])->assertStatus(409);
+
+    expect($cliente->fresh()->email)->toBe('base@example.test');
+});
+
 it('no permite usar recuperación de contraseña para saltar una activación pendiente', function (): void {
     Notification::fake();
     Cliente::create([

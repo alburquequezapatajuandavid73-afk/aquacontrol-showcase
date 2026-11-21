@@ -4,13 +4,17 @@ namespace App\Http\Controllers;
 
 use App\Models\Venta;
 use App\Services\DashboardService;
+use App\Services\SedeOperativaService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class DashboardController extends Controller
 {
-    public function __construct(private readonly DashboardService $dashboardService) {}
+    public function __construct(
+        private readonly DashboardService $dashboardService,
+        private readonly SedeOperativaService $sedesOperativas,
+    ) {}
 
     public function index()
     {
@@ -38,6 +42,13 @@ class DashboardController extends Controller
         };
 
         $ventas = Venta::query()
+            ->when($request->user() !== null, function ($query) use ($request) {
+                $sedeId = $this->sedesOperativas->sedeFiltro($request->user());
+
+                return $sedeId === null
+                    ? $query
+                    : $query->whereHas('cierreCaja', fn ($cierre) => $cierre->where('sede_id', $sedeId));
+            })
             ->selectRaw("{$periodoSql} as periodo, SUM(total) as total_mes")
             ->where('fechaVenta', '>=', $fechaInicio)
             ->where('estadoVenta', '!=', Venta::ESTADO_ANULADO)

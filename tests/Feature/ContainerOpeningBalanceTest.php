@@ -21,9 +21,27 @@ function operadorAperturaEnvases(): User
     return $usuario;
 }
 
+/**
+ * La instalación siembra solo el bidón de 20 L. Esta prueba crea una segunda
+ * presentación para validar que el catálogo abierto sigue funcionando.
+ */
+function tipoEnvaseAdicional(): TipoEnvase
+{
+    return TipoEnvase::query()->firstOrCreate(
+        ['codigo' => 'BIDON_13L'],
+        [
+            'nombre' => 'Bidón retornable 13 L',
+            'capacidad_litros' => 13,
+            'material' => 'Policarbonato / PET',
+            'retornable' => true,
+            'activo' => true,
+        ],
+    );
+}
+
 it('reserva la apertura para usuarios autorizados a ajustar inventario', function (): void {
     $usuario = User::factory()->create(['estado' => true]);
-    $tipo = TipoEnvase::query()->where('codigo', 'BIDON_13L')->firstOrFail();
+    $tipo = tipoEnvaseAdicional();
 
     $this->withoutMiddleware()->actingAs($usuario)
         ->post(route('inventarios.configurarStockInicial'), [
@@ -42,7 +60,7 @@ it('reserva la apertura para usuarios autorizados a ajustar inventario', functio
 
 it('registra una sola apertura por presentación sin crear compra caja ni deuda', function (): void {
     $usuario = operadorAperturaEnvases();
-    $tipo = TipoEnvase::query()->where('codigo', 'BIDON_13L')->firstOrFail();
+    $tipo = tipoEnvaseAdicional();
     $fecha = today()->subDay()->toDateString();
 
     $this->withoutMiddleware()->actingAs($usuario)
@@ -121,7 +139,7 @@ it('bloquea una segunda apertura y conserva intacto el saldo operativo', functio
 
 it('clasifica qué presentaciones aún admiten saldo inicial y expone la interfaz', function (): void {
     $usuario = operadorAperturaEnvases();
-    $disponible = TipoEnvase::query()->where('codigo', 'BIDON_13L')->firstOrFail();
+    $disponible = tipoEnvaseAdicional();
     $operativo = TipoEnvase::query()->where('codigo', 'BIDON_20L')->firstOrFail();
 
     $this->withoutMiddleware()->actingAs($usuario)

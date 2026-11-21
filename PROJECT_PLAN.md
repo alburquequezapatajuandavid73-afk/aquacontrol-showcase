@@ -4,13 +4,337 @@
 > **Framework:** Laravel 13.32 (PHP 8.3+)  
 > **Base de Datos:** MySQL (operación y desarrollo) — SQLite aislado para pruebas automatizadas  
 > **Fecha de inicio del desarrollo:** Mayo 2026  
-> **Última actualización de este documento:** 30 de octubre de 2026
+> **Última actualización de este documento:** 18 de noviembre de 2026
+
+---
+
+## 🔐 Plataforma, acceso total y seeders operativos (18 de noviembre de 2026)
+
+### Objetivo
+
+Cerrar la puesta a punto del modelo multiempresa: el SuperAdmin opera la plataforma y cualquier empresa sin fricción, cada rol tiene un alcance explícito, el sembrado deja la instalación operable y las cuentas de plataforma se crean con re-autenticación y auditoría.
+
+### Jerarquía de acceso vigente
+
+| Perfil | Alcance | Panel de plataforma | Roles y permisos | Sucursales | Asigna roles |
+|---|---|---|---|---|---|
+| **SuperAdmin** | Todas las empresas | Sí | Sí (único) | Todas; crea desde el panel o con una empresa en contexto | Todos, salvo el rol de plataforma |
+| **Administrador de empresa** | Su empresa | No | No | Crea y administra las de su empresa | Administrador de sucursal y perfiles operativos |
+| **Administrador de sucursal** | Solo su sede (`alcance sucursal`) | No | No | No crea; administra las zonas de su sede | Solo perfiles operativos |
+| **Jefe de Planta / Almacenero / Cajero-Vendedor / Repartidor** | Su sede u operación asignada | No | No | No | No |
+
+- **No existe el rol «Soporte»**: es redundante con **Administrador de empresa**. El equipo desarrollador usa esa cuenta para acompañar al cliente y una cuenta de plataforma propia cuando necesita administrar empresas.
+- El **Administrador de empresa** recibe todos los permisos activos del catálogo **excepto** `modulo roles` y `alcance sucursal`; así ve todos los módulos de su empresa sin poder administrar el catálogo compartido ni limitarse a una sede.
+- El **Administrador de sucursal** recibe `modulo dashboard`, `modulo clientes`, `modulo ventas`, `registrar cobranzas`, `modulo delivery`, `modulo usuarios` y `alcance sucursal`. **Inventario, compras, producción y ajuste de inventario quedan fuera** porque sus tablas son de alcance empresa (no tienen `sede_id`): otorgarlos expondría datos de otras sucursales. Incorporarlos requiere una etapa con migración de `sede_id`.
+- Las cuentas de plataforma **no pertenecen a ninguna empresa ni sede** (`empresa_id` y `sede_id` nulos). Su acceso total proviene del rol `SuperAdmin` (`User::tieneAlcanceGlobal()`), no de una sede base.
+
+### Modo plataforma
+
+`ResolverEmpresaActual` decide la empresa de cada petición:
+
+1. Si el SuperAdmin **eligió una empresa** desde el panel (`plataforma.empresas.entrar`), opera esa empresa y ve sus módulos.
+2. Si está en `plataforma.*`, `profile.*` o `roles.*`, entra en **modo plataforma**: sin empresa en contexto, con la marca de la plataforma y el bloque «Módulos de empresa» del sidebar.
+3. Si abre un módulo de empresa **sin elegir una**, se usa la empresa activa más antigua (`EmpresaActual::predeterminadaId()`); si no hay ninguna activa, responde `503`.
+4. El personal de empresa y los clientes operan siempre con su propia empresa; una empresa inactiva responde `403`.
+
+- `EmpresaActual::establecerModoPlataforma()` limpia el contexto de empresa; el sidebar separa visualmente «Plataforma» de «Módulos de empresa» y recuerda cuál es la empresa abierta en soporte.
+- El panel de plataforma incluye **Empresas**, **Equipo de soporte**, **Marca y apariencia** (por empresa y sucursal) y el acceso a **Roles y permisos**.
+- Al iniciar sesión, un SuperAdmin aterriza en `plataforma.dashboard`; el resto del personal entra al panel de su empresa.
+
+### Catálogo de roles
+
+`App\Support\SystemRoles` es la única fuente de verdad. `RoleSeeder` siembra los siete roles que el código consume por nombre:
+
+| Rol | Permisos iniciales | Notas |
+|---|---|---|
+| `SuperAdmin` | Todo el catálogo activo | Se sincroniza en cada ejecución del seeder; solo lectura en la interfaz |
+| `Administrador de empresa` | Catálogo activo menos `modulo roles` y `alcance sucursal` | Solo lo asigna el SuperAdmin |
+| `Administrador de sucursal` | `modulo dashboard`, `modulo clientes`, `modulo ventas`, `registrar cobranzas`, `modulo delivery`, `modulo usuarios`, `alcance sucursal` | Invariante: debe conservar `alcance sucursal` |
+| `Jefe de Planta` | `modulo dashboard`, `modulo produccion`, `modulo inventario`, `modulo compras`, `ajustar inventario` | Perfil operativo |
+| `Almacenero` | `modulo dashboard`, `modulo inventario`, `modulo compras`, `ajustar inventario` | Perfil operativo |
+| `Cajero/Vendedor` | `modulo dashboard`, `modulo clientes`, `modulo ventas`, `registrar cobranzas` | Perfil operativo |
+| `Repartidor` | `dashboard`, `delivery` | Sin administración de territorio ni usuarios |
+
+- Los seeders usan **siembra inicial**: asignan los permisos canónicos solo cuando el rol no tiene ninguno. Los ajustes que haga el SuperAdmin desde la interfaz no se sobrescriben en la siguiente ejecución; `SuperAdmin` es la excepción y siempre conserva el catálogo completo.
+- El **nombre visible** (`roles.nombre_visible`) permite renombrar lo que ve la empresa sin tocar la clave técnica que usan middleware, listas blancas y consultas.
+- El índice de roles muestra un aviso de gobierno («El SuperAdmin administra los permisos») y las etiquetas activas del catálogo por rol, sin exponer claves internas. Muestra hasta cuatro etiquetas y un resumen «+N más».
+
+### Seeders de la instalación
+
+`DatabaseSeeder` ejecuta en este orden, porque cada paso referencia al anterior:
+
+| # | Seeder | Qué deja listo |
+|---|---|---|
+| 1 | `EmpresaOperativaSeeder` | Empresa demo `aquacontrol` y catálogo técnico base (categorías de insumo y el bidón retornable de 20 L) **sin inventario fabricado** |
+| 2 | `SedeSeeder` | Sucursal principal `PTAP-01` |
+| 3 | `RoleSeeder` | Los siete roles de `SystemRoles` |
+| 4 | `PermissionSeeder` | Permisos activos del catálogo central |
+| 5 | `RolePermissionSeeder` | Permisos canónicos e idempotentes por rol |
+| 6 | `AdminUserSeeder` | SuperAdmin principal |
+| 7 | `SuperAdminSecundarioSeeder` | Segunda cuenta de plataforma |
+| 8 | `AdministradorEmpresaSeeder` | Administrador de la empresa demo |
+| 9 | `AdministradorSucursalSeeder` | Administrador de la sucursal principal |
+| 10 | `OperadoresPlantaSeeder` | Jefe de Planta, Almacenero, Cajero/Vendedor y Repartidor |
+| 11 | `ZonaRepartoSeeder` | Zona `ZONA-PTAP-01`, asignada como principal al repartidor |
+| 12 | `ClienteSeeder` | Clientes de demostración |
+
+- Todos los seeders de personal son **idempotentes por correo o usuario** y **no reinician contraseñas** ya cambiadas.
+- El catálogo base se siembra con `asegurarCatalogoBase(incluirFondoEnvases: false)`: los registros de inventario nacen en la primera venta, compra o entrega, no con el sembrado.
+- La presentación inicial de envase es **solo el bidón retornable de 20 L**; el 13 L se retiró del sembrado y de la migración base. En bases existentes, `2026_11_18_090000_retirar_presentacion_envase_13l.php` elimina la presentación 13 L solo si no tiene referencias, y otras presentaciones se agregan desde Almacén → Tipos de envase.
+- `EmpresaActual::ejecutarComo()` garantiza que cada registro quede en la empresa correcta aunque el seeder se ejecute desde consola.
+
+**Credenciales de demostración** (cada una se puede sobrescribir con la variable de entorno indicada):
+
+| Cuenta | Usuario / correo | Contraseña | Variable |
+|---|---|---|---|
+| SuperAdmin principal | `Superadmin@admin.com` | `12345678` | `SEED_ADMIN_PASSWORD` |
+| SuperAdmin secundario | `superadmin2@aquacontrol.local` | `SuperAdmin2026!` | `SEED_SUPERADMIN_PASSWORD` |
+| Administrador de empresa | `admin.empresa@aquacontrol.local` | `Empresa2026!` | `SEED_ADMIN_EMPRESA_PASSWORD` |
+| Administrador de sucursal | `admin.sucursal@aquacontrol.local` | `Sucursal2026!` | `SEED_ADMIN_SUCURSAL_PASSWORD` |
+| Personal operativo | `jefe.planta@`, `almacen@`, `caja@`, `reparto@aquacontrol.local` | `Planta2026!` | `SEED_PLANTA_PASSWORD` |
+
+> Las credenciales son solo para desarrollo y demostración. En producción deben cambiarse o sembrarse con variables de entorno seguras.
+
+### Seguridad de las cuentas de plataforma
+
+- Crear otro SuperAdmin desde la interfaz exige **re-autenticación**: `CrearSuperAdminRequest` valida `current_password` además de usuario, correo, DNI únicos y `Password::defaults()` (mínimo 10 caracteres, mayúsculas, minúsculas y números). Un intento fallido no crea la cuenta ni deja auditoría.
+- El alta, la desactivación y la reactivación se registran con `Actividad::registrarPlataforma()`: tipo `plataforma`, `empresa_id` y `sede_id` nulos, sujeto afectado y valores anteriores/nuevos.
+- Un SuperAdmin **no puede desactivar su propia cuenta** y siempre debe quedar **al menos una persona activa** en el equipo de soporte.
+- La creación de cuentas de plataforma por CLI y la doble aprobación/MFA quedan para una etapa posterior.
+- **No se implementa «iniciar sesión como el cliente»**: es una decisión de producto para no exponer sesiones de terceros.
+
+### Verificación
+
+- Suite Laravel completa: **359 pruebas / 2.684 aserciones aprobadas** (`php artisan test --compact`).
+- `tests/Feature/PlataformaModoTest.php`, `tests/Feature/SuperAdminSecurityTest.php` y `tests/Feature/DatabaseSeederTest.php`: **18 pruebas / 125 aserciones** para modo plataforma, re-autenticación, auditoría, jerarquía de seeders e idempotencia.
+- `tests/Feature/RoleManagementGuardTest.php` y `tests/Feature/RolePermissionCatalogTest.php` cubren el aviso de gobierno y las etiquetas del índice de roles.
+- `php artisan view:cache` correcto sobre todas las vistas.
+
+### Puesta en marcha
+
+```bash
+# Base nueva de desarrollo (borra y vuelve a sembrar)
+php artisan migrate:fresh --seed
+
+# Base existente: agrega columnas de auditoría, nombre visible de roles
+# y retira la presentación 13 L si no está en uso
+php artisan migrate
+
+# Verificación completa
+php artisan test --compact
+```
+
+### Pendiente
+
+- **Ejecutar `migrate:fresh --seed` en MySQL**: las pruebas corren sobre SQLite `:memory:`; la base real debe confirmarse en el navegador con los cuatro perfiles.
+- **App móvil multiempresa**: Flutter aún no envía `X-Empresa`; no activar una segunda empresa hasta actualizarlo.
+- **`sede_id` en inventario, compras, producción y ajustes** para habilitar esos módulos al Administrador de sucursal.
+- **MFA / doble aprobación y alta por CLI** de SuperAdmins.
+
+---
+
+## 🔐 Multiempresa — Fase 2A: alcance operativo por sucursal (11 de noviembre de 2026)
+
+### Objetivo y estado
+
+La Fase 2A blinda los módulos operativos para que un usuario con alcance limitado solo vea y opere los datos de **su propia sucursal**. La restricción se implementó como un **permiso** (`alcance sucursal`), no por nombre de rol, para que la Fase 2B pueda asignarlo al futuro rol **Administrador de sucursal** sin tocar los controladores.
+
+- **SuperAdmin** nunca queda restringido.
+- **Administrador de empresa** no recibe el permiso y conserva la visión consolidada de todas las sedes.
+- Los usuarios actuales no cambian de comportamiento mientras no tengan el permiso.
+
+### Capa central: `SedeOperativaService`
+
+| Método | Comportamiento |
+|---|---|
+| `limitadoASuSede($usuario)` | `true` solo si tiene el permiso `alcance sucursal` y no es SuperAdmin. |
+| `sedeLimite($usuario)` | Sede activa del usuario, o `null` si no está limitado / no tiene sede activa. |
+| `sedeFiltro($usuario)` | `null` = visión completa; id positivo = filtrar por esa sede; `-1` (`SEDE_SIN_ASIGNAR`) = limitado sin sede activa, no debe ver datos. |
+| `aplicarAlcance($query, $usuario, $columna)` | Aplica el filtro de sede o fuerza conjunto vacío con `-1`. |
+| `limitarSedes($query, $usuario)` | Reduce el catálogo de sedes a la propia. |
+| `autorizarSedeDe($usuario, $sedeId)` | Lanza `AuthorizationException` si el registro es de otra sede o no tiene sede. |
+
+### Módulos cubiertos
+
+- **Pedidos y reparto:** listado, panel, conteos, resumen operativo, listas de sedes/repartidores, incidencias, mapa de rutas activas. Las acciones `actualizarCobertura`, `cancelar`, `verComprobantePago`, `confirmarComprobantePago` y `asignarLote` autorizan la sede del pedido y del repartidor. Un usuario limitado sin sede activa ve bandejas vacías y no puede asignar lotes.
+- **Territorio (Empresa):** el listado de sedes/zonas se reduce a la sucursal propia; no puede crear sedes; ver/editar/activar sedes y zonas de otra sucursal responde `403`.
+- **Clientes:** listado, ficha, edición, baja, direcciones, reenvío de activación y búsqueda API quedan filtrados por sede. Al crear/editar se fuerza la sede propia y se rechazan zonas de otra sucursal. Las direcciones nuevas o editadas también rechazan zonas ajenas.
+- **Ventas / POS:** el formulario carga solo clientes, sedes y zonas de la sucursal. `store` rechaza clientes de otra sede y zonas ajenas, y el alta Express se crea forzada a la sede del operador. Los pedidos de reparto heredan la sede del cliente cuando la dirección no tiene zona clasificada.
+- **Usuarios:** el directorio y las operaciones ya estaban acotados por sede; se mantiene y se cubre con pruebas.
+
+### Decisiones operativas vigentes
+
+1. El Administrador de sucursal **podrá crear usuarios** (Fase 2B), solo de su sede y solo con roles operativos.
+2. **Podrá gestionar zonas de reparto** de su sede, no de otras.
+3. Clientes y pedidos **sin sede** son invisibles para el Administrador de sucursal.
+4. La auditoría registra solo **cambios**, no lecturas.
+
+### Correcciones de integridad incluidas
+
+- `ClasificacionTerritorialService::sincronizarLegacy()` ya no borra la sede del cliente cuando la dirección queda sin zona: conserva la sucursal ya asignada.
+- `resolverDestinoPedido()` hereda la sede del cliente cuando no hay zona clasificada, para que el pedido no quede huérfano ni desaparezca del alcance de su sucursal.
+
+### Verificación
+
+- Nueva suite `tests/Feature/SedeScopeIsolationTest.php`: **11 pruebas y 142 aserciones**, con dos sucursales, operador limitado, administrador consolidado y caso de usuario limitado sin sede activa. Cubre pedidos, panel, acciones, mapa, territorio, clientes, direcciones, ventas/POS, incidencias, usuarios y el servicio central.
+- Suite Laravel completa: **316 pruebas y 2.367 aserciones aprobadas**.
+- `php -l` sin errores en los archivos modificados y `php artisan view:cache` correcto.
+- Cambios del repositorio Laravel **sin commitear**.
+
+### Pendiente
+
+- **App móvil multiempresa:** Flutter aún no envía la cabecera `X-Empresa`. Con una sola empresa activa (`aquacontrol`) todo opera normal. **Regla vigente: no activar una segunda empresa hasta actualizar la app móvil.**
+- Las fases 2B, 2C y 2D ya están implementadas y documentadas en las secciones siguientes.
+
+---
+
+## 🔐 Multiempresa — Fase 2B: rol Administrador de sucursal (13 de noviembre de 2026)
+
+### Alcance
+
+El **SuperAdmin** administra la plataforma y es el único que crea o asigna el rol **Administrador de empresa**. El **Administrador de empresa** opera su propia empresa, crea administradores de sucursal y personal operativo, y no puede crear pares de su mismo nivel ni roles de plataforma. El **Administrador de sucursal** solo administra usuarios y zonas de su sede, crea únicamente perfiles operativos y no puede cambiar de contexto.
+
+### Implementación
+
+- `AprovisionamientoEmpresaService::rolAdministradorSucursal()` crea el rol con `modulo dashboard`, `modulo clientes`, `modulo ventas`, `modulo delivery`, `modulo usuarios` y `alcance sucursal`. El seeder es idempotente: volver a ejecutarlo no duplica roles ni permisos.
+- `UserController::nombresRolesAsignables()` centraliza la lista blanca:
+  - SuperAdmin: todos los roles, salvo el rol de plataforma.
+  - Administrador de empresa: `Administrador de sucursal`, `Jefe de Planta`, `Almacenero`, `Cajero/Vendedor`, `Repartidor`.
+  - Administrador de sucursal: solo los cuatro perfiles operativos.
+  - Cualquier otro actor conserva acceso de lectura al directorio si tiene `modulo usuarios`, pero la lista de asignables queda vacía y toda escritura responde `403`.
+- Crear o editar con un rol fuera de la lista blanca responde `403` antes de tocar la base. También se valida la sede: un actor limitado no puede asignar usuarios a otra sucursal.
+- El Administrador de sucursal no puede cambiar de sede (`contexto.sede.update` responde `403`). El Administrador de empresa sí puede alternar entre las sedes activas de su empresa.
+- Una sede de otra empresa responde `403`, no `404`, para no revelar la existencia de registros ajenos.
+
+### Verificación
+
+- `tests/Feature/AdministradorSucursalTest.php`: **10 pruebas** con la matriz completa (creación permitida, escalada bloqueada, matrices de empresa/sucursal, contexto y aislamiento entre empresas).
+- `tests/Feature/UserOperationalAssignmentTest.php` y `OperatingSiteContextTest` siguen en verde.
+
+---
+
+## 🗂️ Multiempresa — Fase 2C: auditoría por sede (13 de noviembre de 2026)
+
+### Modelo de datos
+
+La migración `2026_11_13_120000_add_sede_and_context_to_actividades_table.php` agrega a `actividades`:
+
+| Columna | Uso |
+|---|---|
+| `sede_id` | Sucursal donde ocurrió el cambio. Índice compuesto con `created_at`. |
+| `sujeto_type` / `sujeto_id` | Registro afectado. Índice compuesto. |
+| `datos_anteriores` / `datos_nuevos` | Valores previos y nuevos en JSON. |
+
+No se declara FK explícita para mantener compatibilidad al agregar columnas sobre SQLite; la integridad se conserva con el alcance global de empresa.
+
+### Registro
+
+`Actividad::registrar()` mantiene compatibilidad con las llamadas posicionales de cuatro argumentos y añade argumentos nombrados: `sedeId`, `sujetoType`, `sujetoId`, `anteriores`, `nuevos`. La sede se toma del contexto operativo de la petición y, si no existe, de la sede base del actor.
+
+Se auditan, entre otros: alta/edición/estado de usuarios, cambio y restablecimiento de sede operativa, alta/edición/estado de sedes y zonas, ventas y anulaciones, apertura/cierre de caja, creación/cancelación de pedidos, verificación/descarte de comprobantes, asignación e inicio de lotes, incidencias y avance de pedidos.
+
+### Pantalla
+
+- Ruta `GET /actividades` (`actividades.index`) protegida con `permission:modulo usuarios`.
+- `ActividadController@index` limita por `SedeOperativaService::sedeFiltro()`: un Administrador de sucursal nunca ve otra sede ni eventos sin sede, aunque manipule el filtro; el Administrador de empresa ve todas las sedes de su empresa y puede filtrar una.
+- Vista `resources/views/actividades/index.blade.php` con filtros por sede, tipo, rango de fechas y texto, y columnas de actor, sede y valores anteriores/nuevos.
+- El registro es solo de cambios, no de lecturas.
+
+### Verificación
+
+- `tests/Feature/AuditoriaSedeTest.php`: **5 pruebas / 32 aserciones** para aislamiento por sede, visión consolidada, exclusión de otra empresa, valores de usuario y cambios de sucursal.
+
+---
+
+## 🧭 Multiempresa — Fase 2D: menús y vistas por perfil (13 de noviembre de 2026)
+
+### Ajustes
+
+- `User::puedeAdministrarTerritorio()` concentra la regla de acceso a sucursales y zonas:
+  - SuperAdmin, Administrador de empresa (`modulo empresa`) y administradores con `modulo usuarios` pueden administrar.
+  - Los perfiles de reparto con supervisión (`modulo delivery`) conservan el acceso heredado.
+  - El **Repartidor operativo** queda excluido.
+- El sidebar muestra **Sucursales y zonas** al Administrador de sucursal, aunque no tenga `modulo empresa`; “Empresa” y “Apariencia” siguen ocultos para él.
+- El enlace “Sucursales y zonas” del centro de reparto se oculta al Repartidor.
+- En las vistas de territorio, los enlaces “Empresa”, “Medios de cobro” y “+ Nueva sucursal” se muestran solo a quien puede usarlos. El administrador de sucursal no ve el alta de sucursales porque el backend también la bloquea.
+- Todos los endpoints de `EmpresaTerritorioController` verifican la capacidad antes de resolver la sede; un Repartidor recibe `403` incluso entrando por URL directa.
+- El panel ahora filtra indicadores comerciales por sede (ventas, clientes, pedidos, cartera y actividades) y conserva catálogo, inventario y producción como datos corporativos.
+
+### Verificación
+
+- `tests/Feature/NavegacionPorPerfilTest.php`: **2 pruebas** para Administrador de sucursal y Repartidor.
+- `tests/Feature/SedeScopeIsolationTest.php` incorpora el caso de indicadores del panel y el gráfico mensual.
+- `tests/Feature/OperationalVisualContextTest.php` refleja que un perfil sin `modulo empresa` no ve el enlace a datos de la empresa.
+- `php artisan view:cache` correcto.
+- Suite Laravel completa: **334 pruebas / 2.468 aserciones aprobadas**.
+
+### Pendiente de esta fase
+
+- **Migración en la base real:** ejecutar `php artisan migrate` para agregar las columnas de auditoría a `actividades` en MySQL. En pruebas (SQLite en memoria) ya corre automáticamente.
+- **Verificación manual en navegador** de los cuatro perfiles (SuperAdmin, Administrador de empresa, Administrador de sucursal y Personal operativo). La cobertura automatizada existe, pero conviene confirmar visualmente menús y acciones con datos reales.
+- **App móvil multiempresa:** sigue pendiente el envío de `X-Empresa` desde Flutter.
+
+---
+
+## 🔐 Seguridad — Fase 2E: endurecimiento del módulo de roles (13 de noviembre de 2026)
+
+### Objetivo
+
+Dejar el módulo **Roles y permisos** listo para producción: evitar que un cambio accidental rompa las reglas de acceso del sistema y garantizar trazabilidad completa de cada alta, edición y cambio de estado.
+
+### Implementación
+
+- `app/Support/SystemRoles.php` es el catálogo central de los roles que el sistema consume por nombre: `SuperAdmin`, `Administrador de empresa`, `Administrador de sucursal`, `Jefe de Planta`, `Almacenero`, `Cajero/Vendedor` y `Repartidor`. Incluye etiqueta, descripción, alcance y quién puede asignarlos.
+- **Nombre visible separado de la clave interna:** la migración `2026_11_13_130000_add_nombre_visible_to_roles_table.php` agrega `roles.nombre_visible`. El SuperAdmin puede cambiar el nombre que ve la empresa (`Jefe de Planta` → `Supervisor de Planta`) sin tocar la clave técnica que usan middleware, listas blancas, seeders y consultas.
+- **SuperAdmin (equipo desarrollador) administra los permisos** de todos los roles del sistema. También edita el nombre visible. La clave interna y el estado siguen bloqueados porque el código depende de ellos. El único rol de solo lectura total es `SuperAdmin`, para evitar dejar la plataforma sin administración.
+- Los roles del sistema no se pueden renombrar técnicamente ni deshabilitar (`destroy` responde `403`). Los roles personalizados se crean, renombran y editan por completo.
+- **Invariantes de seguridad:** el Administrador de sucursal debe conservar `alcance sucursal`; el Administrador de empresa no puede recibirlo; el Repartidor debe conservar `modulo delivery`. Un intento de romperlos se rechaza con validación.
+- Crear un rol con un nombre técnico reservado se rechaza con un error de validación claro.
+- El permiso `modulo roles` aparece deshabilitado y marcado «Solo SuperAdmin» en el selector. Enviarlo por petición manipulada también se rechaza: nunca otorga acceso a un rol personalizado.
+- **Semántica segura de deshabilitación:** un rol con usuarios activos no se puede deshabilitar. Primero deben reasignarse; así se evita la falsa sensación de que el acceso quedó revocado.
+- **Auditoría completa:** `store`, `update` y `destroy` registran el rol afectado (`sujeto_type`/`sujeto_id`) y los valores anteriores y nuevos de clave, nombre visible, estado y permisos. Solo se registra si hubo cambios reales.
+- **Seeders con siembra inicial:** `RolePermissionSeeder` y `AprovisionamientoEmpresaService` asignan los permisos canónicos solo cuando el rol no tiene ninguno. Así los ajustes hechos por el SuperAdmin desde la interfaz no se sobrescriben en la siguiente ejecución. `SuperAdmin` sí se sincroniza siempre con todo el catálogo.
+- Los formularios de usuarios y el directorio muestran el **nombre visible** del rol, manteniendo la clave interna para validaciones y asignaciones.
+- La vista de detalle muestra tipo, alcance, quién puede asignar el rol y la lista de usuarios activos con su sede y empresa.
+- Las vistas muestran mensajes de éxito, error y advertencia; antes los `with('success')` del controlador no se veían.
+- Advertencias de configuración: `alcance sucursal` sin módulos operativos, combinado con `modulo empresa`, o sin sede asignada.
+
+### Verificación
+
+- `tests/Feature/RoleManagementGuardTest.php`: **10 pruebas** para catálogo sincronizado, rol raíz protegido, claves y estados bloqueados, edición de permisos, nombre visible, persistencia tras re-sembrar, invariantes de alcance, nombres reservados, permiso de roles, auditoría, deshabilitación con usuarios y visibilidad de usuarios.
+- `tests/Feature/RolePermissionCatalogTest.php` continúa en verde sin cambios funcionales.
+- Suite Laravel completa: **344 pruebas / 2.576 aserciones aprobadas**.
+- `php artisan view:cache` correcto.
+
+### Criterio de producción
+
+- El módulo solo es accesible con el doble candado `permission:modulo roles` + `role:SuperAdmin`; el Administrador de empresa y el de sucursal no entran.
+- El SuperAdmin puede ajustar permisos y nombre visible de los roles del sistema sin tocar su clave interna ni su estado.
+- El rol `SuperAdmin` es de solo lectura y siempre conserva todo el catálogo.
+- Un rol personalizado solo lo asigna el SuperAdmin, evitando escaladas desde administradores de empresa o sucursal.
+- Todo cambio queda auditado con valores previos y nuevos.
 
 ---
 
 ## 📋 Descripción General
 
 Sistema web de gestión empresarial (ERP) diseñado para una **planta embotelladora de agua**, que integra todas las operaciones del negocio:
+
+- **Comercial:** punto de venta, cobranzas, clientes con direcciones y zonas, y reparto con planificación por lotes.
+- **Operaciones:** abastecimiento, proveedores, insumos, inventario y kardex, producción por recetas, mermas e incidencias.
+- **Administración:** tarifas, datos fiscales, sucursales y zonas, usuarios, roles y auditoría por sede.
+- **Plataforma:** alta y soporte de empresas, equipo de SuperAdmins y personalización de marca por empresa y sucursal.
+- **App móvil:** catálogo, pedidos, comprobantes y reparto para clientes y repartidores.
+
+### Modelo de acceso y multiempresa
+
+- **Multiempresa por `empresa_id`:** cada registro operativo pertenece a una empresa y las consultas se filtran con el contexto de `EmpresaActual`.
+- **Sucursales por `sede_id`:** la operación diaria se acota a una sede; el permiso `alcance sucursal` restringe datos y acciones a la sede del usuario.
+- **Personal de plataforma sin empresa ni sede:** los SuperAdmins administran todas las empresas y pueden entrar en modo soporte a cualquiera sin pertenecer a ella.
+- **Roles centralizados en `SystemRoles`:** siete perfiles con permisos canónicos, nombre visible editable y clave interna protegida.
+- **Auditoría transversal:** `actividades` registra cambios con empresa, sede, actor, sujeto y valores anteriores/nuevos; los eventos de plataforma se guardan sin empresa ni sede.
+- **Aislamiento de pruebas:** la suite usa SQLite en memoria y la base de desarrollo es MySQL.
+- **Vigencia (18/11/2026):** el criterio histórico de «SuperAdmin con sede habitual» queda reemplazado. Las cuentas de plataforma no tienen empresa ni sede y operan cualquier sucursal activa mediante su alcance global; la sección de noviembre de 2026 al inicio del documento prevalece sobre los apartados anteriores.
 
 ## Reparto — lote acumulativo por capacidad (30 de octubre de 2026)
 
@@ -446,15 +770,15 @@ El dominio de Operaciones se organiza por tareas del trabajador, no por tablas i
 
 ### Envases escalables
 
-- `tipos_envase` es un catálogo abierto. 20 L y 13 L son configuraciones iniciales, pero el usuario puede crear 7 L, 10 L, 15.5 L u otra presentación sin migraciones ni cambios de código.
+- `tipos_envase` es un catálogo abierto. La instalación siembra **solo el bidón retornable de 20 L**, que es la presentación estándar de la planta; el usuario puede crear 7 L, 10 L, 13 L, 15.5 L u otra presentación desde Almacén sin migraciones ni cambios de código.
 - Cada artículo `ENVASE_NUEVO`, producto, movimiento físico y saldo del cliente referencia un `tipo_envase_id`.
 - `productos.cantidad_envases` admite productos unitarios o paquetes con varios envases.
-- La planta mantiene un fondo físico separado por presentación mediante artículos internos `CONTROL_ENVASE`; `EnvaseService` evita mezclar 13 L, 20 L u otros tamaños.
+- La planta mantiene un fondo físico separado por presentación mediante artículos internos `CONTROL_ENVASE`; `EnvaseService` evita mezclar presentaciones de distinto tamaño.
 - `cliente_envases` conserva la cantidad en custodia por cliente y presentación; `clientes.envases_en_poder` queda como total resumido para pantallas y API.
 
 ### Inicio limpio
 
-`DatabaseSeeder` no crea materia prima, suministros ni stock. Después de `php artisan migrate:fresh --seed`, el operador configura tipos de envase y artículos desde Almacén, vincula proveedores, registra la primera compra y crea productos/recetas. Las categorías estructurales sí se crean mediante migración porque forman parte del modelo de dominio.
+`DatabaseSeeder` no crea materia prima, suministros ni stock. Después de `php artisan migrate:fresh --seed`, la instalación queda con el tipo de envase estándar de 20 L; el operador agrega otras presentaciones y artículos desde Almacén, vincula proveedores, registra la primera compra y crea productos/recetas. Las categorías estructurales sí se crean mediante migración porque forman parte del modelo de dominio.
 
 ### Clasificación del agua de pozo
 
@@ -993,7 +1317,13 @@ planta_agua/
 │   │   │   │   ├── CatalogoController.php      # API: Catálogo de productos para Flutter
 │   │   │   │   └── ClienteAuthController.php   # API: Registro, login y consulta DNI/RUC
 │   │   │   ├── Auth/                           # Controllers de autenticación (Breeze)
-│   │   │   ├── AsistenciaController.php        # RRHH: Asistencias y fichaje
+│   │   │   ├── Plataforma/
+│   │   │   │   ├── DashboardController.php     # Panel de plataforma: empresas y actividad
+│   │   │   │   ├── EmpresasController.php      # Alta, edición, estado y "entrar en soporte"
+│   │   │   │   ├── EquipoController.php        # SuperAdmins: alta con re-autenticación y auditoría
+│   │   │   │   └── AparienciaController.php    # Marca por empresa y sucursal
+│   │   │   ├── ActividadController.php         # Auditoría por empresa y sede
+│   │   │   ├── AsistenciaController.php        # RRHH: Asistencias y fichaje (reservado en menú)
 │   │   │   ├── CategoriaController.php         # Producción: CRUD categorías de productos
 │   │   │   ├── ClienteController.php           # CRM: CRUD de clientes
 │   │   │   ├── DashboardController.php         # Panel central + gráficos
@@ -1015,10 +1345,15 @@ planta_agua/
 │   │   │   └── VentaController.php             # Ventas: POS, tickets, cierre de caja, PDFs
 │   │   │
 │   │   ├── Middleware/
-│   │   │   └── CheckEstado.php             # Bloquea acceso a cuentas desactivadas (estado=0)
+│   │   │   ├── CheckEstado.php             # Bloquea acceso a cuentas desactivadas (estado=0)
+│   │   │   ├── ResolverEmpresaActual.php   # Empresa por petición + modo plataforma
+│   │   │   ├── ResolveSedeOperativa.php    # Sede operativa de la sesión
+│   │   │   ├── EnsureSedeOperativa.php     # Exige sede operativa cuando aplica
+│   │   │   └── EnsureApiRole.php           # Limita la API a clientes y repartidores
 │   │   │
 │   │   └── Requests/
 │   │       ├── Auth/                       # Form Requests de autenticación
+│   │       ├── CrearSuperAdminRequest.php  # Alta de plataforma con contraseña actual
 │   │       └── ProfileUpdateRequest.php    # Validación de actualización de perfil
 │   │
 │   ├── Models/
@@ -1032,7 +1367,11 @@ planta_agua/
 │   │   ├── DetalleProduccion.php   # (Reservado) Líneas de una orden de producción
 │   │   ├── DetalleVenta.php        # Líneas de detalle de cada venta
 │   │   ├── DeudaCliente.php        # (Reservado) Control de deudas por cliente
-│   │   ├── Empresa.php             # Datos fiscales, series, logo
+│   │   ├── Empresa.php             # Datos fiscales, series, logo, apariencia
+│   │   ├── ConfiguracionPlataforma.php # Marca y apariencia de la plataforma
+│   │   ├── Sede.php                # Sucursales por empresa (principal y activas)
+│   │   ├── ZonaReparto.php         # Zonas de cobertura por sede
+│   │   ├── MedioPagoEmpresa.php    # Medios de cobro digitales por empresa
 │   │   ├── HistorialInventario.php # Trazabilidad de movimientos de inventario
 │   │   ├── Inventario.php          # Insumos/materia prima (stock, alertas, reutilizable)
 │   │   ├── Merma.php               # Pérdidas registradas por insumo
@@ -1047,6 +1386,16 @@ planta_agua/
 │   │   ├── Trabajador.php          # (Reservado) Datos extendidos del trabajador
 │   │   └── User.php                # Usuarios del sistema (HasRoles de Spatie)
 │   │
+│   ├── Services/
+│   │   ├── AprovisionamientoEmpresaService.php # Empresa nueva: sucursal, catálogo y administrador
+│   │   ├── SedeOperativaService.php            # Alcance por sucursal y contexto operativo
+│   │   └── ...                                 # Ventas, caja, cobranzas, reparto, envases
+│   │
+│   ├── Support/
+│   │   ├── EmpresaActual.php           # Contexto de empresa y modo plataforma
+│   │   ├── SystemRoles.php             # Catálogo central de roles
+│   │   └── SystemPermissionCatalog.php # Catálogo central de permisos y etiquetas
+│   │
 │   ├── Providers/
 │   │   └── AppServiceProvider.php  # Comparte $empresaGlobal a todas las vistas
 │   │
@@ -1060,12 +1409,21 @@ planta_agua/
 │   ├── factories/                  # Factories para tests
 │   ├── migrations/                 # Historial incremental completo de la base MySQL y compatibilidad de pruebas
 │   └── seeders/
-│       ├── DatabaseSeeder.php
-│       ├── AdminUserSeeder.php         # Crea usuario administrador inicial
-│       ├── ClienteSeeder.php           # Datos de prueba de clientes
-│       ├── PermissionSeeder.php        # Permisos base del sistema
-│       ├── RoleSeeder.php              # Roles iniciales
-│       └── RolePermissionSeeder.php    # Asignación roles ↔ permisos
+│       ├── Concerns/
+│       │   └── CreaUsuariosDeEmpresa.php # Alta idempotente de personal por empresa/sede
+│       ├── DatabaseSeeder.php            # Orden: empresa → sede → roles → personal → zona → clientes
+│       ├── EmpresaOperativaSeeder.php    # Empresa demo y catálogo técnico base sin inventario
+│       ├── SedeSeeder.php                # Sucursal principal PTAP-01
+│       ├── RoleSeeder.php                # Los siete roles de SystemRoles
+│       ├── PermissionSeeder.php          # Permisos del catálogo central
+│       ├── RolePermissionSeeder.php      # Permisos canónicos idempotentes por rol
+│       ├── AdminUserSeeder.php           # SuperAdmin principal de plataforma
+│       ├── SuperAdminSecundarioSeeder.php # Segunda cuenta de plataforma
+│       ├── AdministradorEmpresaSeeder.php # Administrador de la empresa demo
+│       ├── AdministradorSucursalSeeder.php # Administrador de la sede principal
+│       ├── OperadoresPlantaSeeder.php    # Jefe de Planta, Almacenero, Cajero y Repartidor
+│       ├── ZonaRepartoSeeder.php         # Zona ZONA-PTAP-01 asignada al repartidor
+│       └── ClienteSeeder.php             # Clientes de demostración
 │
 ├── resources/
 │   ├── css/                        # Estilos CSS (Tailwind)
@@ -1115,10 +1473,21 @@ planta_agua/
 │       │   └── index.blade.php         # Configuración de tarifas y precios
 │       │
 │       ├── roles/
-│       │   ├── index.blade.php         # Listado de roles
+│       │   ├── index.blade.php         # Listado de roles + aviso y etiquetas de permisos
 │       │   ├── create.blade.php        # Crear rol con permisos
 │       │   ├── edit.blade.php          # Editar rol
-│       │   └── show.blade.php          # Detalle de permisos de un rol
+│       │   ├── show.blade.php          # Detalle de permisos de un rol
+│       │   └── partials/
+│       │       └── permission-selector.blade.php # Selector agrupado con etiquetas
+│       │
+│       ├── plataforma/
+│       │   ├── dashboard.blade.php     # Panel de plataforma
+│       │   ├── empresas/               # Listado, alta y edición de empresas
+│       │   ├── equipo.blade.php        # Equipo de soporte (SuperAdmins)
+│       │   └── apariencia.blade.php    # Marca de plataforma, empresas y sucursales
+│       │
+│       ├── actividades/
+│       │   └── index.blade.php         # Auditoría filtrable por sede, tipo y fecha
 │       │
 │       ├── usuarios/
 │       │   ├── index.blade.php         # Listado CRUD de usuarios
@@ -1130,7 +1499,8 @@ planta_agua/
 │       │   └── fichar.blade.php        # Fichaje autónomo del trabajador
 │       │
 │       ├── empresa/
-│       │   └── edit.blade.php          # Configuración de la empresa
+│       │   ├── edit.blade.php          # Configuración de la empresa
+│       │   └── sedes/                  # Sucursales y zonas de reparto
 │       │
 │       ├── auth/                       # Vistas de autenticación (Breeze)
 │       └── profile/                    # Editar perfil del usuario logueado
@@ -1181,15 +1551,23 @@ erDiagram
     INVENTARIOS ||--o{ MERMAS : "afectado por"
     INVENTARIOS ||--o{ HISTORIAL_INVENTARIOS : "rastreado en"
 
-    EMPRESAS ||--|| EMPRESAS : "singleton"
+    EMPRESAS ||--o{ SEDES : "tiene"
+    EMPRESAS ||--o{ USERS : "emplea"
+    EMPRESAS ||--o{ CLIENTES : "atiende"
+    EMPRESAS ||--o{ ACTIVIDADES : "audita"
+    SEDES ||--o{ USERS : "adscribe"
+    SEDES ||--o{ ZONAS_REPARTO : "cubre"
+    SEDES ||--o{ CIERRE_CAJAS : "opera"
+    SEDES ||--o{ ACTIVIDADES : "contextualiza"
+    ZONAS_REPARTO }o--o{ USERS : "cobertura_repartidor"
 ```
 
 ### Tablas del Sistema
 
 | Tabla | Descripción | Relaciones Clave |
 |---|---|---|
-| `users` | Usuarios del sistema (operarios, admin) | → roles (Spatie), → asistencias, → ventas |
-| `clientes` | Clientes (Persona/Empresa), autenticables desde app | → pedidos, → ventas, → movimientos_envases |
+| `users` | Usuarios internos; el personal de plataforma no tiene empresa ni sede | → roles (Spatie), → empresa, → sede, → ventas |
+| `clientes` | Clientes (Persona/Empresa), autenticables desde app | → empresa, → pedidos, → ventas, → movimientos_envases |
 | `categorias` | Categorías de productos | → productos |
 | `productos` | Productos terminados (bidones, botellas, etc.) | → categoría, ↔ inventarios (receta), → tarifas |
 | `inventarios` | Insumos/materia prima (agua, envases, tapas, etc.) | ↔ productos (receta), → mermas, → historial |
@@ -1212,9 +1590,13 @@ erDiagram
 | `mermas` | Pérdidas/desperdicios de insumos | → inventario, → user |
 | `cierre_cajas` | Cierres de caja por turno | → user |
 | `asistencias` | Asistencia del personal (hora entrada/salida) | → user, → registrado_por (user) |
-| `actividades` | Log de actividades del sistema | → user |
-| `movimientos_envases` | (Reservado) Movimientos de envases prestados | → cliente, → user |
-| `empresas` | Datos fiscales y series de comprobantes | Singleton (siempre 1 registro) |
+| `actividades` | Auditoría de cambios con empresa, sede, actor, sujeto y valores anteriores/nuevos | → user, → sede, polimórfico (`sujeto_type`/`sujeto_id`) |
+| `movimientos_envases` | Movimientos de envases prestados | → cliente, → user |
+| `empresas` | Inquilinos del SaaS: datos fiscales, series, marca y apariencia | → sedes, → usuarios, → clientes |
+| `sedes` | Sucursales por empresa; una sola principal activa | → empresa, → usuarios, → zonas, → actividades |
+| `zonas_reparto` | Zonas de cobertura por sede | → sede, ↔ repartidores (prioridad principal/apoyo) |
+| `medios_pago_empresa` | Medios de cobro digitales por empresa | → empresa |
+| `configuracion_plataforma` | Marca y apariencia de la plataforma | Singleton (fuera de empresas) |
 | `deliveries` | (Reservado) Datos de repartidores | |
 | `prestamo_envases` | (Reservado) Préstamos de envases a clientes | |
 | `deuda_clientes` | (Reservado) Deudas pendientes por cliente | |
@@ -1323,12 +1705,16 @@ erDiagram
   - Historial de tarifas anteriores
 
 #### 8. 🛡️ Seguridad (Roles y Permisos)
-- **Permiso:** `modulo roles`
+- **Permiso:** `modulo roles` + rol `SuperAdmin` (doble candado)
 - **Controller:** `RolController` (Resource CRUD)
 - **Vistas:** `roles/index`, `roles/create`, `roles/edit`, `roles/show`
 - **Funcionalidades:**
-  - CRUD de roles con asignación de permisos (checkboxes)
-  - Permisos del sistema: `modulo dashboard`, `modulo ventas`, `modulo produccion`, `modulo inventario`, `modulo clientes`, `modulo delivery`, `modulo administrativo`, `modulo roles`, `modulo usuarios`, `modulo asistencia`, `modulo fichaje`, `modulo empresa`
+  - Catálogo **compartido por todas las empresas**: solo el SuperAdmin lo administra
+  - CRUD de roles con asignación de permisos agrupados y etiquetas del catálogo central
+  - Los roles del sistema conservan clave interna y estado bloqueados; se editan nombre visible y permisos
+  - Invariantes de alcance (`alcance sucursal`, `modulo delivery`) y rechazo de permisos inventados
+  - Deshabilitación solo si el rol no tiene usuarios activos
+  - Auditoría de cada alta, edición y cambio de estado con valores anteriores/nuevos
   - Middleware `check.estado` para bloquear cuentas desactivadas
   - Sidebar dinámico según permisos del usuario logueado
 
@@ -1337,12 +1723,14 @@ erDiagram
 - **Controller:** `UserController` (Resource CRUD)
 - **Vistas:** `usuarios/index`, `usuarios/create`, `usuarios/edit`
 - **Funcionalidades:**
-  - CRUD de usuarios del sistema
-  - Asignación de rol al crear/editar
+  - CRUD de usuarios internos acotado a la empresa y a la sede operativa
+  - Listas blancas de roles según el actor (SuperAdmin, Administrador de empresa, Administrador de sucursal)
+  - Asignación de sede y visualización del nombre visible del rol
   - Campos: usuario, email, DNI, password, estado (activo/inactivo)
+  - Auditoría de alta, edición, estado y cambio de sede
 
-#### 10. 📋 Asistencias y Fichaje
-- **Permisos:** `modulo asistencia` (admin), `modulo fichaje` (trabajador)
+#### 10. 📋 Asistencias y Fichaje (reservado en la navegación actual)
+- **Permisos:** `modulo asistencia` (admin), `modulo fichaje` (trabajador) — ambos `active: false` en el catálogo y no asignables desde la interfaz
 - **Controller:** `AsistenciaController`
 - **Vistas:** `asistencias/index`, `asistencias/fichar`
 - **Funcionalidades:**
@@ -1362,6 +1750,7 @@ erDiagram
   - Subir logo de la empresa
   - Mensaje institucional para pie de tickets
   - Los datos se comparten globalmente a todas las vistas via `AppServiceProvider`
+  - **Sucursales y zonas:** `EmpresaTerritorioController` administra sedes y cobertura de reparto; el Administrador de empresa es el creador habitual de sucursales y el de sucursal solo opera las de su sede
 
 #### 12. 📱 API REST (para App Flutter)
 - **Rutas en:** `routes/api.php`
@@ -1377,6 +1766,18 @@ erDiagram
 | `POST` | `/api/pedidos/crear` | Crear nuevo pedido desde la app |
 | `GET` | `/api/mis-comprobantes` | Historial autenticado de comprobantes liberados |
 | `GET` | `/api/ventas/pdf/{id}` | Descargar PDF de una venta |
+
+#### 13. 🌐 Panel de Plataforma
+- **Acceso:** rol `SuperAdmin` (personal de plataforma, sin empresa ni sede)
+- **Controllers:** `Plataforma\DashboardController`, `Plataforma\EmpresasController`, `Plataforma\EquipoController`, `Plataforma\AparienciaController`
+- **Rutas:** prefijo `/plataforma` con middleware `role:SuperAdmin`
+- **Funcionalidades:**
+  - **Panel:** empresas por ventas del mes, actividad y accesos rápidos
+  - **Empresas:** alta (con sucursal principal, catálogo base y primer administrador), edición, activación/desactivación y «entrar en soporte»
+  - **Equipo de soporte:** alta de SuperAdmins con contraseña actual y auditoría; activación/desactivación con la regla de al menos una cuenta activa
+  - **Marca y apariencia:** configuración de la plataforma y personalización por empresa y sucursal, con restablecimiento
+  - Navegación separada de los módulos de empresa; el sidebar recuerda la empresa abierta en soporte
+  - Acceso a **Roles y permisos**, exclusivo del SuperAdmin
 
 ---
 
@@ -1394,22 +1795,42 @@ erDiagram
 
 ## 🔐 Sistema de Permisos
 
-Los permisos se gestionan con **Spatie Laravel Permission** y se verifican mediante middleware por grupo de rutas.
+Los permisos se gestionan con **Spatie Laravel Permission** y se verifican mediante middleware por grupo de rutas. La cadena base de toda petición web es `auth` → `check.estado` → `ResolverEmpresaActual` → `ResolveSedeOperativa`; encima se aplican `permission:` y, en el catálogo compartido de roles, el doble candado `permission:modulo roles` + `role:SuperAdmin`.
 
-```
-modulo dashboard        → Acceso al panel central
-modulo ventas           → Punto de despacho y cierre de caja
-modulo produccion       → Materia prima, recetas, llenado, mermas
-modulo inventario       → Consulta de racks e historial
-modulo clientes         → CRUD de clientes
-modulo delivery         → Panel de pedidos delivery
-modulo administrativo   → Configuración de precios y tarifas
-modulo roles            → Gestión de roles y permisos
-modulo usuarios         → CRUD de usuarios
-modulo asistencia       → Panel admin de asistencias
-modulo fichaje          → Fichaje autónomo del trabajador
-modulo empresa          → Configuración de datos de la empresa
-```
+La fuente única es `App\Support\SystemPermissionCatalog`. Sus **etiquetas** son las que se muestran en el sidebar y en el módulo de roles; las claves técnicas se usan solo en código y validaciones.
+
+### Catálogo activo (visible y asignable)
+
+| Grupo | Permiso técnico | Etiqueta |
+|---|---|---|
+| General | `modulo dashboard` | Resumen |
+| Comercial | `modulo ventas` | Ventas y caja · Punto de venta · Cobranzas |
+| Comercial | `modulo clientes` | Clientes |
+| Comercial | `modulo delivery` | Reparto |
+| Operaciones | `modulo compras` | Abastecimiento · Proveedores · Insumos y suministros |
+| Operaciones | `modulo inventario` | Productos terminados · Control y Kardex |
+| Operaciones | `modulo produccion` | Catálogo de productos · Producción · Incidencias y mermas |
+| Administración | `modulo administrativo` | Tarifas |
+| Administración | `modulo empresa` | Empresa |
+| Administración | `modulo usuarios` | Usuarios |
+| Administración | `modulo roles` | Roles y permisos |
+| Alcance operativo | `alcance sucursal` | Operar solo en su sucursal |
+| Acciones sensibles | `anular ventas` | Anular ventas |
+| Acciones sensibles | `registrar cobranzas` | Registrar cobranzas |
+| Acciones sensibles | `ajustar inventario` | Ajustar inventario |
+
+### Permisos reservados (compatibilidad, no visibles)
+
+`modulo asistencia`, `modulo fichaje`, `modulo reportes`, `modulo mantenimiento` y `modulo kardex` se conservan en el catálogo con `active: false` y no se pueden asignar desde la interfaz. Los módulos de asistencias y fichaje siguen en el código como reserva, pero no aparecen en la navegación actual.
+
+### Reglas de gobierno
+
+- **`alcance sucursal`** no se evalúa por nombre de rol sino como permiso: `SedeOperativaService::limitadoASuSede()` lo exige y `ResolverEmpresaActual` nunca se lo aplica al SuperAdmin. El Administrador de empresa no puede recibirlo (invariante validada al editar roles).
+- **El catálogo de roles es compartido por todas las empresas**: solo el SuperAdmin lo administra. Los administradores de empresa y sucursal asignan roles existentes, nunca crean ni modifican permisos.
+- **Listas blancas de asignación** (`UserController::nombresRolesAsignables()`): SuperAdmin asigna todos los roles salvo el de plataforma; Administrador de empresa asigna Administrador de sucursal y perfiles operativos; Administrador de sucursal solo perfiles operativos.
+- **Roles del sistema**: se crean y sincronizan desde `RoleSeeder` y `AprovisionamientoEmpresaService`; la clave interna y el estado están bloqueados en la interfaz. Solo su nombre visible y sus permisos son editables.
+- **Invariantes**: el Administrador de sucursal conserva `alcance sucursal`; el Administrador de empresa no lo recibe; el Repartidor conserva `modulo delivery`.
+- **Roles personalizados**: solo los asigna el SuperAdmin para evitar escaladas de privilegios desde una empresa.
 
 ---
 
@@ -1418,9 +1839,11 @@ modulo empresa          → Configuración de datos de la empresa
 ### Arquitectura
 - **MVC por capas** con Blade para presentación y controladores HTTP delgados
 - **Services y Actions** para lógica transaccional (`CobranzaService`, `DashboardService`, `InventarioService`, `PrecioService`, `CompletarPedidoAction`)
-- **Form Requests** para autorización, validación y mensajes de entrada (`RegistrarAbonoRequest`)
+- **Form Requests** para autorización, validación y mensajes de entrada (`RegistrarAbonoRequest`, `CrearSuperAdminRequest`)
 - **View Composers** para datos globales (empresa en todas las vistas)
-- **Middleware personalizado** para control de acceso (`CheckEstado`)
+- **Contexto multiempresa** con `EmpresaActual` (empresa y modo plataforma) y `SedeOperativaService` (sede y alcance)
+- **Catálogos centrales** en `App\Support`: `SystemRoles`, `SystemPermissionCatalog`
+- **Middleware personalizado** para control de acceso (`CheckEstado`, `ResolverEmpresaActual`, `ResolveSedeOperativa`, `EnsureSedeOperativa`, `EnsureApiRole`)
 - **Componentes Blade ERP** para métricas, badges semánticos y botones con estado de carga
 
 ### Nomenclatura
@@ -1506,22 +1929,26 @@ El Punto de Venta posee dos ramas explícitas y no intercambiables:
 
 ### Checklist para un nuevo módulo:
 
-1. **Migración:** Crear tabla(s) con `php artisan make:migration`
-2. **Modelo:** Crear con `php artisan make:model` — definir `$fillable`, `$casts`, relaciones
-3. **Controller:** Crear en `app/Http/Controllers/` con los métodos necesarios
+1. **Migración:** Crear tabla(s) con `php artisan make:migration` — incluir `empresa_id` (y `sede_id` cuando el dato sea territorial)
+2. **Modelo:** Crear con `php artisan make:model` — definir `$fillable`, `$casts`, relaciones y el trait `PerteneceAEmpresa`
+3. **Controller:** Crear en `app/Http/Controllers/` con los métodos necesarios y aplicar el alcance de sede cuando corresponda
 4. **Vistas:** Crear directorio en `resources/views/{modulo}/` con vistas Blade
 5. **Rutas:** Agregar grupo en `routes/web.php` protegido con `middleware(['permission:modulo {nombre}'])`
-6. **Permiso:** Agregar el permiso en el seeder `PermissionSeeder` y ejecutar `php artisan db:seed --class=PermissionSeeder`
+6. **Permiso:** Declararlo en `app/Support/SystemPermissionCatalog` (grupo, etiqueta, descripción y `active`) y ejecutar `php artisan db:seed --class=PermissionSeeder`; luego asignarlo en `RolePermissionSeeder` o en el aprovisionamiento de empresa
 7. **Sidebar:** Agregar el enlace en `resources/views/layouts/sidebar.blade.php` con la directiva `@can('modulo {nombre}')`
-8. **Registrar en CHANGELOG.md** todos los archivos creados/modificados
+8. **Roles:** Revisar si el permiso debe integrar `SystemRoles`/listas blancas o si expone datos de alcance empresa a un administrador de sucursal
+9. **Pruebas:** Cubrir autorización, aislamiento por empresa/sede y el caso de usuario sin sede
+10. **Registrar en CHANGELOG.md** todos los archivos creados/modificados
 
 ### Convenciones a respetar:
 - Usar **Blade + Alpine.js** para interactividad (NO crear SPAs)
 - Usar **Tailwind CSS** para estilos
 - Proteger rutas con el permiso correspondiente
-- Registrar movimientos importantes en `Actividad::registrar()`
+- Resolver la empresa con `EmpresaActual` y la sede con `SedeOperativaService`; no leer IDs de empresa o sede desde el formulario sin validarlos
+- Registrar movimientos importantes en `Actividad::registrar()` (con `sedeId`, `sujetoType`/`sujetoId` y valores anteriores/nuevos cuando aplique)
 - Registrar movimientos de inventario en `HistorialInventario`
 - Usar transacciones DB para operaciones que afecten múltiples tablas
+- Los seeders deben ser idempotentes y no reiniciar contraseñas ni fabricar inventario
 - Las tablas con nombres en español deben declarar `$table` explícitamente en el modelo
 
 ---
@@ -1560,8 +1987,14 @@ npm run dev                           # Solo Vite
 
 # Base de datos
 php artisan migrate                   # Ejecutar migraciones pendientes
-php artisan migrate:fresh --seed      # Recrear BD completa con datos de prueba
-php artisan db:seed                   # Ejecutar todos los seeders
+php artisan migrate:fresh --seed      # Recrear BD completa con datos de prueba (destructivo)
+php artisan db:seed                   # Ejecutar todos los seeders (idempotente)
+php artisan db:seed --class=PermissionSeeder     # Sincronizar permisos del catálogo
+php artisan db:seed --class=RolePermissionSeeder # Re-sembrar permisos canónicos por rol
+
+# Pruebas y vistas
+php artisan test --compact            # Suite completa sobre SQLite en memoria
+php artisan view:cache                # Compilar todas las vistas Blade
 
 # Generación de código
 php artisan make:model NombreModelo -m   # Modelo + migración

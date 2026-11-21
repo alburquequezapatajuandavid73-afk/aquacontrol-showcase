@@ -107,7 +107,9 @@ final class CompletarPedidoAction
             $cliente = Cliente::query()->lockForUpdate()->findOrFail($pedido->cliente_id);
             foreach ($salidasPorTipo as $salida) {
                 $tipoEnvaseId = (int) ($salida->tipo_envase_id ?: $this->envases->tipoPredeterminado()->id);
-                $this->envases->ajustarCustodiaCliente($cliente, $tipoEnvaseId, (int) $salida->cantidad);
+                if ($this->envases->generaCustodia($tipoEnvaseId)) {
+                    $this->envases->ajustarCustodiaCliente($cliente, $tipoEnvaseId, (int) $salida->cantidad);
+                }
                 MovimientoEnvase::create([
                     'tipo_envase_id' => $tipoEnvaseId,
                     'cliente_id' => $cliente->id, 'pedido_id' => $pedido->id, 'user_id' => $actorId, 'tipo_movimiento' => 'ENTREGA_LLENO',
@@ -122,6 +124,9 @@ final class CompletarPedidoAction
                     break;
                 }
                 $tipoEnvaseId = (int) ($salida->tipo_envase_id ?: $this->envases->tipoPredeterminado()->id);
+                if (! $this->envases->generaCustodia($tipoEnvaseId)) {
+                    continue;
+                }
                 $saldoTipo = (int) $cliente->envasesPorTipo()->where('tipo_envase_id', $tipoEnvaseId)->value('cantidad');
                 $recogidosTipo = min($pendientesRecoger, $saldoTipo);
                 if ($recogidosTipo <= 0) {
@@ -172,6 +177,11 @@ final class CompletarPedidoAction
                 'Pedido entregado',
                 "{$pedido->codigo_comprobante} convertido en venta {$serie}-{$correlativo}; canal delivery; responsable #{$actorId}",
                 $actorId,
+                $pedido->sede_id !== null ? (int) $pedido->sede_id : null,
+                \App\Models\Pedido::class,
+                (int) $pedido->id,
+                ['estado_entrega' => 'en_ruta'],
+                ['estado_entrega' => 'entregado', 'estado_pago' => $pedido->estado_pago],
             );
 
             return $venta;
