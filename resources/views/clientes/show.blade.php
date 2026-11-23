@@ -148,6 +148,19 @@
                             <p class="text-slate-800 text-sm font-bold mt-0.5">{{ $cliente->telefono ?? 'Sin teléfono registrado' }}</p>
                         </div>
                         <div>
+                            <span class="text-xs text-emerald-600 block font-black uppercase tracking-wider">WhatsApp</span>
+                            <p class="text-slate-800 text-sm font-bold mt-0.5">
+                                @if($cliente->telefonoParaWhatsapp())
+                                    {{ $cliente->telefonoParaWhatsapp() }}
+                                    @if(! $cliente->telefono_whatsapp)
+                                        <span class="ml-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">(mismo número)</span>
+                                    @endif
+                                @else
+                                    Sin WhatsApp registrado
+                                @endif
+                            </p>
+                        </div>
+                        <div>
                             <span class="text-xs text-cyan-600 block font-black uppercase tracking-wider">Correo Electrónico Corporativo</span>
                             <p class="text-slate-800 text-sm font-bold mt-0.5 lowercase">{{ $cliente->email ?? 'Sin correo asignado' }}</p>
                         </div>

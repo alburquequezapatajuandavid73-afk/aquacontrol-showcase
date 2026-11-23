@@ -388,10 +388,10 @@ cambiarOrigen(valor) {
                         </button>
 
                         @if(Auth::user()?->puedeAdministrarTerritorio())
-                            <a href="{{ route('empresa.sedes.index') }}" class="btn-secondary justify-center whitespace-nowrap">
-                                <span aria-hidden="true">⚙</span>
-                                Sucursales y zonas
-                            </a>
+                        <a href="{{ route('empresa.sedes.index') }}" class="btn-secondary justify-center whitespace-nowrap">
+                            <span aria-hidden="true">⚙</span>
+                            Sucursales y zonas
+                        </a>
                         @endif
                     </div>
                 </div>
@@ -553,44 +553,32 @@ cambiarOrigen(valor) {
                     </label>
 
                     {{-- Sede --}}
+<label>
+    <span class="mb-1 block text-[10px] font-black uppercase tracking-wider text-sky-700">
+        Sede
+    </span>
 
-                    <label>
+    <select
+        name="sede_id"
+        style="color-scheme: dark;"
+        class="w-full rounded-xl border border-sky-200 bg-slate-900 px-3 py-2 text-sm font-semibold text-white shadow-sm transition focus:border-sky-400 focus:outline-none focus:ring-2 focus:ring-sky-100"
+        x-on:change="
+            const zona = $el.form.querySelector('[name=zona_id]');
+            if (zona) zona.value = '';
+            $el.form.requestSubmit();
+        ">
 
-                        <span class="mb-1 block text-[10px] font-black uppercase text-slate-500">
+        <option value="" class="bg-slate-900 text-white">Todas las sedes</option>
 
-                            Sede
-
-                        </span>
-
-                        <select
-
-                            name="sede_id"
-
-                            class="w-full rounded-xl border-slate-200 text-sm"
-
-                            x-on:change="
-    const zona = $el.form.querySelector('[name=zona_id]');
-    if (zona) zona.value = '';
-    $el.form.requestSubmit();
-">
-
-                            <option value="">Todas las sedes</option>
-
-                            @foreach($sedes as $sede)
-
-                            <option value="{{ $sede->id }}"
-
-                                @selected(($filtros['sede_id'] ?? null)===$sede->id)>
-
-                                {{ $sede->nombre }}
-
-                            </option>
-
-                            @endforeach
-
-                        </select>
-
-                    </label>
+        @foreach($sedes as $sede)
+            <option value="{{ $sede->id }}"
+                class="bg-slate-900 text-white"
+                @selected(($filtros['sede_id'] ?? null) === $sede->id)>
+                {{ $sede->nombre }}
+            </option>
+        @endforeach
+    </select>
+</label>
 
                     {{-- Zona --}}
 
@@ -910,15 +898,9 @@ cambiarOrigen(valor) {
 
                                     $pedidoDetalle = [...$pedido->toArray(), 'destino' => $destino];
 
-                                    $telefono = $pedido->cliente?->telefono;
+                                    $telefonoLlamar = $pedido->cliente?->telefonoParaLlamar();
 
-                                    $telefonoDigitos = preg_replace('/[^0-9]/', '', (string)$telefono);
-
-                                    $telefonoWhatsapp = strlen($telefonoDigitos) === 9
-
-                                    ? '51'.$telefonoDigitos
-
-                                    : $telefonoDigitos;
+                                    $telefonoWhatsapp = $pedido->cliente?->whatsappInternacional();
 
                                     $destinoNavegacion = $destino['destino_mapa'];
 
@@ -974,7 +956,7 @@ cambiarOrigen(valor) {
                                     'pagoVerificado' => $pagoVerificado,
                                     'unidadesPedido' => $unidadesPedido,
                                     'pedidoDetalle' => $pedidoDetalle,
-                                    'telefonoDigitos' => $telefonoDigitos,
+                                    'telefonoLlamar' => $telefonoLlamar,
                                     'telefonoWhatsapp' => $telefonoWhatsapp,
                                     'urlNavegacion' => $urlNavegacion,
                                     'datosComprobante' => $datosComprobante,
@@ -1330,9 +1312,13 @@ cambiarOrigen(valor) {
 
                                             <div class="flex min-w-0 max-w-full flex-wrap items-center gap-2 border-t border-slate-100 pt-4 xl:col-span-2 xl:justify-end">
 
-                                                @if($telefonoDigitos !== '')
+                                                @if($telefonoLlamar)
 
-                                                <a href="tel:{{ $telefonoDigitos }}" class="btn-secondary gap-1.5" title="Llamar al cliente"><span aria-hidden="true">📞</span> Llamar</a>
+                                                <a href="tel:{{ $telefonoLlamar }}" class="btn-secondary gap-1.5" title="Llamar al cliente"><span aria-hidden="true">📞</span> Llamar</a>
+
+                                                @endif
+
+                                                @if($telefonoWhatsapp)
 
                                                 <a href="https://wa.me/{{ $telefonoWhatsapp }}?text={{ urlencode('Hola '.$pedido->cliente?->nombre.', le escribimos por su pedido '.$pedido->codigo_comprobante.'.') }}" target="_blank" rel="noopener" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-black text-emerald-700 transition hover:bg-emerald-100" title="Escribir por WhatsApp"><span aria-hidden="true">💬</span> WhatsApp</a>
 
@@ -1456,35 +1442,35 @@ cambiarOrigen(valor) {
             class="pointer-events-none fixed inset-x-0 bottom-0 z-40 px-3 pb-3 sm:px-6 sm:pb-5"
             role="region"
             aria-label="Pedidos seleccionados para asignar">
-            <div  class="pointer-events-auto mx-auto flex w-full max-w-4xl flex-col gap-2.5 rounded-2xl border border-slate-700/80 bg-slate-900/95 p-2.5 shadow-2xl shadow-slate-950/40 backdrop-blur sm:flex-row sm:items-center sm:gap-4 sm:px-3.5">
+            <div class="pointer-events-auto mx-auto flex w-full max-w-4xl flex-col gap-2.5 rounded-2xl border border-slate-200 bg-white/95 p-2.5 shadow-xl shadow-slate-950/10 ring-1 ring-sky-500/10 backdrop-blur sm:flex-row sm:items-center sm:gap-4 sm:px-3.5">
 
                 <div class="flex min-w-0 flex-1 items-center gap-3">
-                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500 text-sm font-black tabular-nums text-white" x-text="seleccionados.length" aria-hidden="true"></span>
+                    <span class="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-500 text-sm font-black tabular-nums text-white shadow-sm shadow-sky-500/30" x-text="seleccionados.length" aria-hidden="true"></span>
 
                     <div class="min-w-0 flex-1">
-                        <p class="truncate text-xs font-black text-white sm:text-[13px]">
+                        <p class="truncate text-xs font-black text-slate-800 sm:text-[13px]">
                             <span x-text="seleccionados.length"></span> pedido(s) ·
                             <span x-text="unidadesComprometidas + unidadesSeleccionadas()"></span>{{ $capacidadVehiculo ? ' / '.$capacidadVehiculo : '' }} unidades
-                            <span class="mx-1 text-slate-600" aria-hidden="true">·</span>
+                            <span class="mx-1 text-slate-400" aria-hidden="true">·</span>
                             <button
                                 type="button"
                                 @click="elegirRepartidor()"
-                                class="max-w-[10rem] truncate underline decoration-slate-600 decoration-dotted underline-offset-2 transition hover:text-sky-300"
+                                class="max-w-[10rem] truncate text-sky-700 underline decoration-sky-300 decoration-dotted underline-offset-2 transition hover:text-sky-600"
                                 title="Cambiar repartidor"
                                 x-text="repartidorNombre || 'Sin repartidor'"></button>
                         </p>
 
                         <div class="mt-1 flex items-center gap-2">
-                            <div class="h-1 flex-1 overflow-hidden rounded-full bg-white/10">
+                            <div class="h-1 flex-1 overflow-hidden rounded-full bg-sky-100">
                                 <div
                                     class="h-full rounded-full transition-all"
-                                    :class="capacidad && (unidadesComprometidas + unidadesSeleccionadas()) > capacidad ? 'bg-rose-500' : 'bg-sky-400'"
+                                    :class="capacidad && (unidadesComprometidas + unidadesSeleccionadas()) > capacidad ? 'bg-rose-500' : 'bg-sky-500'"
                                     :style="`width: ${capacidad ? Math.min(100, Math.round(((unidadesComprometidas + unidadesSeleccionadas()) / capacidad) * 100)) : 0}%`"></div>
                             </div>
 
                             <span
                                 class="shrink-0 text-[9px] font-black uppercase tracking-wide"
-                                :class="hayRepartidor ? (repartidorDisponible ? 'text-emerald-400' : 'text-amber-400') : 'text-slate-500'"
+                                :class="hayRepartidor ? (repartidorDisponible ? 'text-emerald-600' : 'text-amber-600') : 'text-slate-400'"
                                 x-text="hayRepartidor ? (repartidorDisponible ? (conLote ? 'Agregar al lote' : 'Disponible') : 'No disponible') : 'Elige repartidor'"></span>
                         </div>
                     </div>
@@ -1494,7 +1480,7 @@ cambiarOrigen(valor) {
                     <button
                         type="button"
                         @click="seleccionados = []"
-                        class="rounded-xl px-2.5 py-2 text-[10px] font-black uppercase tracking-wide text-slate-400 transition hover:bg-white/5 hover:text-white">
+                        class="rounded-xl px-2.5 py-2 text-[10px] font-black uppercase tracking-wide text-slate-500 transition hover:bg-slate-100 hover:text-slate-800">
                         Limpiar
                     </button>
 
@@ -1502,8 +1488,8 @@ cambiarOrigen(valor) {
                         type="button"
                         @click="asignarLote()"
                         :disabled="hayRepartidor && !repartidorDisponible"
-                        class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-black text-white shadow-lg transition disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400 disabled:shadow-none sm:flex-none"
-                        :class="hayRepartidor && repartidorDisponible ? 'bg-emerald-500 shadow-emerald-500/25 hover:bg-emerald-400' : 'bg-sky-600 hover:bg-sky-500'">
+                        class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-black text-white shadow-lg transition disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none sm:flex-none"
+                        :class="hayRepartidor && repartidorDisponible ? 'bg-emerald-500 shadow-emerald-500/25 hover:bg-emerald-600' : 'bg-sky-600 shadow-sky-600/25 hover:bg-sky-500'">
                         <span aria-hidden="true">⇥</span>
                         <span x-text="!hayRepartidor ? 'Elegir repartidor' : (repartidorDisponible ? (conLote ? 'Agregar al lote' : 'Asignar lote') : 'Repartidor no disponible')"></span>
                     </button>
@@ -1675,7 +1661,7 @@ cambiarOrigen(valor) {
                 <label class="mt-5 block text-xs font-black uppercase tracking-wide text-slate-600">Categoría
                     <select name="categoria_cancelacion" class="mt-2 w-full rounded-2xl border-slate-200 text-sm">
                         @foreach(\App\Models\Pedido::etiquetasCancelacion() as $valor => $etiqueta)
-                            <option value="{{ $valor }}" @selected($valor === \App\Models\Pedido::CANCELACION_OTRO)>{{ $etiqueta }}</option>
+                        <option value="{{ $valor }}" @selected($valor===\App\Models\Pedido::CANCELACION_OTRO)>{{ $etiqueta }}</option>
                         @endforeach
                     </select>
                 </label>

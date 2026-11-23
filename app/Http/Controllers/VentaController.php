@@ -397,6 +397,8 @@ class VentaController extends Controller
 
             'express_telefono' => [Rule::requiredIf($esExpress && $esReparto), 'nullable', 'digits:9'],
 
+            'express_telefono_whatsapp' => ['nullable', 'digits:9'],
+
             'express_email' => [
                 'nullable', 'email', 'max:255',
                 ReglaEmpresa::unica('clientes', 'email')->ignore($clienteIdOperacionPrevia),
@@ -417,6 +419,7 @@ class VentaController extends Controller
             'express_dni.digits' => 'El documento no tiene la cantidad de dígitos correspondiente a su tipo.',
             'express_dni.unique' => 'Este documento ya pertenece a un cliente registrado. Búscalo antes de continuar.',
             'express_telefono.required' => 'El teléfono es obligatorio para coordinar una entrega Express.',
+            'express_telefono_whatsapp.digits' => 'El número de WhatsApp debe contener exactamente 9 dígitos.',
         ]);
 
         $pago = MetodoPago::desdeOpcion($opcionPago);
@@ -510,6 +513,7 @@ class VentaController extends Controller
                 'express_nombre' => $request->input('express_nombre'),
                 'express_dni' => $request->input('express_dni'),
                 'express_telefono' => $request->input('express_telefono'),
+                'express_telefono_whatsapp' => $request->input('express_telefono_whatsapp'),
                 'express_email' => $request->input('express_email'),
                 'sede_id' => $sedeAlcance,
                 'tipo_comprobante' => $request->input('tipo_comprobante', 'NOTA_VENTA'),
@@ -710,6 +714,7 @@ class VentaController extends Controller
                 'nombre' => $request->input('express_nombre'),
                 'documento' => $request->input('express_dni'),
                 'telefono' => $request->input('express_telefono'),
+                'telefono_whatsapp' => $request->input('express_telefono_whatsapp') ?: null,
                 'email' => $email !== '' ? $email : null,
                 'direccion' => null,
                 'referencia' => null,

@@ -1,13 +1,224 @@
 <x-app-layout>
-    <div class="max-w-6xl mx-auto my-8 p-4 space-y-6" x-data="{ openModal: false, editMode: false, pasoCliente: 1, cliente: {}, siguientePasoCliente() { if (this.pasoCliente === 1 && (!this.cliente.documento || !this.cliente.nombre)) { return; } this.pasoCliente = Math.min(3, this.pasoCliente + 1); }, retrocederPasoCliente() { this.pasoCliente = Math.max(1, this.pasoCliente - 1); }, irAPasoCliente(paso) { this.pasoCliente = paso; } }">
+    @php
+        $aliasOld = old('direccion_alias');
+        $aliasConocidoOld = in_array($aliasOld, ['Casa', 'Negocio', 'Trabajo'], true);
+        $clienteNuevo = [
+            'tipo_cliente' => old('tipo_cliente') ?? 'Persona',
+            'nombre' => old('nombre') ?? '',
+            'documento' => old('documento') ?? '',
+            'telefono' => old('telefono') ?? '',
+            'telefono_whatsapp' => old('telefono_whatsapp') ?? '',
+            'whatsapp_mismo_telefono' => ! old('telefono_whatsapp'),
+            'email' => old('email') ?? '',
+            'direccion_alias_tipo' => $aliasOld ? ($aliasConocidoOld ? $aliasOld : 'Otro') : 'Casa',
+            'direccion_alias_personalizado' => ($aliasOld && ! $aliasConocidoOld) ? $aliasOld : '',
+            'direccion' => old('direccion') ?? '',
+            'referencia' => old('referencia') ?? '',
+            'zona_reparto_id' => old('zona_reparto_id') ?? '',
+            'zona_sugerida' => old('zona_sugerida') ?? '',
+            'condicion_pago' => old('condicion_pago') ?? 'Contado',
+            'comprobante_predeterminado' => old('comprobante_predeterminado') ?? 'Boleta',
+            'observaciones' => old('observaciones') ?? '',
+            'estado' => true,
+        ];
+        $openModal = filled($erroresCliente);
+        $pasoInicial = 1;
+        if ($openModal) {
+            $errorPaso2 = array_intersect_key($erroresCliente, array_flip(['telefono', 'telefono_whatsapp', 'email', 'direccion', 'referencia', 'direccion_alias', 'zona_reparto_id', 'zona_sugerida']));
+            $errorPaso3 = array_intersect_key($erroresCliente, array_flip(['condicion_pago', 'comprobante_predeterminado', 'estado', 'observaciones']));
+            $errorPaso1 = array_intersect_key($erroresCliente, array_flip(['tipo_cliente', 'nombre', 'documento']));
+            $pasoInicial = $errorPaso1 ? 1 : ($errorPaso2 ? 2 : ($errorPaso3 ? 3 : 1));
+        }
+    @endphp
+
+    <div class="max-w-6xl mx-auto my-8 p-4 space-y-6" x-data='{
+        openModal: {{ $openModal ? 'true' : 'false' }},
+        editMode: false,
+        pasoCliente: {{ $pasoInicial }},
+        cliente: {{ json_encode($clienteNuevo, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) }},
+        clienteVacio: {
+            tipo_cliente: "Persona",
+            nombre: "",
+            documento: "",
+            telefono: "",
+            telefono_whatsapp: "",
+            whatsapp_mismo_telefono: true,
+            email: "",
+            direccion_alias_tipo: "Casa",
+            direccion_alias_personalizado: "",
+            direccion: "",
+            referencia: "",
+            zona_reparto_id: "",
+            zona_sugerida: "",
+            condicion_pago: "Contado",
+            comprobante_predeterminado: "Boleta",
+            observaciones: "",
+            estado: "1"
+        },
+        erroresCliente: {{ json_encode((object) $erroresCliente, JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) }},
+        esperandoGuardado: false,
+        camposPaso: {
+            1: ["tipo_cliente", "nombre", "documento"],
+            2: ["telefono", "telefono_whatsapp", "email", "direccion", "referencia", "direccion_alias", "zona_reparto_id", "zona_sugerida"],
+            3: ["condicion_pago", "comprobante_predeterminado", "estado", "observaciones"]
+        },
+        texto(valor) {
+            return valor === null || valor === undefined ? "" : String(valor).trim();
+        },
+        limpiarErroresDePaso(paso) {
+            (this.camposPaso[paso] || []).forEach((campo) => { delete this.erroresCliente[campo]; });
+        },
+        reiniciarErrores() { this.erroresCliente = {}; },
+        erroresDelPaso(paso) {
+            const c = this.cliente;
+            const errores = {};
+
+            if (paso === 1) {
+                if (!this.texto(c.tipo_cliente)) {
+                    errores.tipo_cliente = "Selecciona la segmentación del cliente.";
+                }
+                const documento = this.texto(c.documento);
+                const digitos = c.tipo_cliente === "Empresa" ? 11 : 8;
+                if (!documento) {
+                    errores.documento = "El campo documento es obligatorio.";
+                } else if (!/^\d+$/.test(documento) || documento.length !== digitos) {
+                    errores.documento = "El documento debe tener exactamente " + digitos + " dígitos.";
+                }
+                const nombre = this.texto(c.nombre);
+                if (!nombre) {
+                    errores.nombre = "El campo nombre es obligatorio.";
+                } else if (nombre.length > 255) {
+                    errores.nombre = "El nombre no debe superar los 255 caracteres.";
+                }
+            }
+
+            if (paso === 2) {
+                const telefono = this.texto(c.telefono);
+                if (telefono && !/^\d{9}$/.test(telefono)) {
+                    errores.telefono = "El teléfono debe contener exactamente 9 dígitos.";
+                }
+                const telefonoWhatsapp = this.texto(c.telefono_whatsapp);
+                if (!c.whatsapp_mismo_telefono && telefonoWhatsapp && !/^\d{9}$/.test(telefonoWhatsapp)) {
+                    errores.telefono_whatsapp = "El número de WhatsApp debe contener exactamente 9 dígitos.";
+                }
+                const email = this.texto(c.email);
+                if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                    errores.email = "Ingresa un correo electrónico válido.";
+                }
+                const direccion = this.texto(c.direccion);
+                if (direccion && c.direccion_alias_tipo === "Otro" && !this.texto(c.direccion_alias_personalizado)) {
+                    errores.direccion_alias = "Indica el alias de la dirección.";
+                }
+                if (direccion && !this.texto(c.zona_reparto_id) && !this.texto(c.zona_sugerida)) {
+                    errores.zona_sugerida = "Describe tu zona o selecciona una zona de reparto.";
+                }
+            }
+
+            if (paso === 3) {
+                if (!["Contado", "Semanal", "Mensual", "Credito"].includes(c.condicion_pago)) {
+                    errores.condicion_pago = "Selecciona una condición de pago válida.";
+                }
+                if (!["Boleta", "Factura"].includes(c.comprobante_predeterminado)) {
+                    errores.comprobante_predeterminado = "Selecciona el comprobante predeterminado.";
+                }
+            }
+
+            return errores;
+        },
+        aplicarErroresDePaso(paso) {
+            this.limpiarErroresDePaso(paso);
+            const errores = this.erroresDelPaso(paso);
+            Object.assign(this.erroresCliente, errores);
+            return Object.keys(errores).length === 0;
+        },
+        validarPasoCliente(paso) {
+            return this.aplicarErroresDePaso(paso);
+        },
+        pasoValidoCliente(paso) {
+            return Object.keys(this.erroresDelPaso(paso)).length === 0;
+        },
+        validarClienteCompleto() {
+            const porPaso = {
+                1: this.erroresDelPaso(1),
+                2: this.erroresDelPaso(2),
+                3: this.erroresDelPaso(3)
+            };
+            this.erroresCliente = {};
+            Object.values(porPaso).forEach((errores) => Object.assign(this.erroresCliente, errores));
+            const primerPasoConError = [1, 2, 3].find((paso) => Object.keys(porPaso[paso]).length > 0);
+            if (primerPasoConError) {
+                this.pasoCliente = primerPasoConError;
+                return false;
+            }
+            return true;
+        },
+        pasoDesbloqueadoCliente(paso) { return this.pasoCliente >= paso; },
+        siguientePasoCliente() {
+            if (!this.aplicarErroresDePaso(this.pasoCliente)) {
+                return;
+            }
+            this.pasoCliente = Math.min(3, this.pasoCliente + 1);
+        },
+        retrocederPasoCliente() { this.pasoCliente = Math.max(1, this.pasoCliente - 1); },
+        irAPasoCliente(paso) {
+            if (paso <= this.pasoCliente) {
+                this.pasoCliente = paso;
+            }
+        },
+        cerrarModalCliente() {
+            this.openModal = false;
+            this.pasoCliente = 1;
+            this.esperandoGuardado = false;
+            this.reiniciarErrores();
+        },
+        abrirModalNuevo() {
+            this.cliente = { ...this.clienteVacio };
+            this.editMode = false;
+            this.pasoCliente = 1;
+            this.esperandoGuardado = false;
+            this.reiniciarErrores();
+            this.openModal = true;
+        },
+        abrirModalEdicion(datos) {
+            const direccion = datos.direccion_predeterminada || {};
+            const aliasActual = direccion.alias || datos.direccion_alias || "Casa";
+            const aliasConocido = ["Casa", "Negocio", "Trabajo"].includes(aliasActual);
+
+            this.cliente = {
+                ...datos,
+                tipo_cliente: datos.tipo_cliente || "Persona",
+                nombre: datos.nombre || "",
+                documento: datos.documento === null || datos.documento === undefined ? "" : String(datos.documento),
+                telefono: datos.telefono || "",
+                telefono_whatsapp: datos.telefono_whatsapp || "",
+                whatsapp_mismo_telefono: !datos.telefono_whatsapp,
+                email: datos.email || "",
+                direccion: datos.direccion || direccion.direccion || "",
+                referencia: datos.referencia || direccion.referencia || "",
+                zona_reparto_id: datos.zona_reparto_id || direccion.zona_reparto_id || "",
+                zona_sugerida: (datos.zona_reparto_id || direccion.zona_reparto_id) ? "" : (direccion.sector || datos.sector || ""),
+                direccion_alias_tipo: aliasConocido ? aliasActual : "Otro",
+                direccion_alias_personalizado: aliasConocido ? "" : aliasActual,
+                condicion_pago: datos.condicion_pago || "Contado",
+                comprobante_predeterminado: datos.comprobante_predeterminado || "Boleta",
+                observaciones: datos.observaciones || "",
+                estado: datos.estado ? "1" : "0"
+            };
+            this.editMode = true;
+            this.pasoCliente = 1;
+            this.esperandoGuardado = false;
+            this.reiniciarErrores();
+            this.openModal = true;
+        }
+    }'>
 
         {{-- Header con acciones --}}
         <div class="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
             <div>
-                <h1 class="text-2xl font-bold text-gray-800">Gestión de Clientes</h1>
+                <h1 class="text-2xl font-bold text-gray-800">Gesti�n de Clientes</h1>
                 <p class="text-gray-500 mt-1">Administra los clientes del sistema</p>
             </div>
-            <button @click="openModal = true; editMode = false; cliente = {tipo_cliente: 'Persona', nombre:'', documento:'', telefono:'', email:'', direccion_alias_tipo:'Casa', direccion_alias_personalizado:'', direccion:'', referencia:'', zona_reparto_id:'', zona_sugerida:'', condicion_pago:'Contado', comprobante_predeterminado:'Boleta', observaciones:''}"
+            <button @click="abrirModalNuevo()"
                 class="inline-flex items-center px-5 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 text-white font-medium rounded-xl shadow-lg shadow-blue-500/30 hover:from-blue-700 hover:to-blue-800 transition-all duration-300 hover:shadow-xl hover:shadow-blue-500/40">
                 <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path>
@@ -58,8 +269,8 @@
                         <tr>
                             <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Cliente</th>
                             <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Documento</th>
-                            <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Contacto / Dirección</th>
-                            <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Condición / Tipo</th>
+                            <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Contacto / Direcci�n</th>
+                            <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Condici�n / Tipo</th>
                             <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider">Estado</th>
                             <th scope="col" class="px-6 py-4 text-right text-xs font-semibold text-gray-600 uppercase tracking-wider">Acciones</th>
                         </tr>
@@ -82,13 +293,16 @@
                                 <div class="text-sm font-medium text-gray-700 font-mono">{{ $item->documento }}</div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm text-gray-600">{{ $item->telefono ?? '—' }}</div>
+                                <div class="text-sm text-gray-600">{{ $item->telefono ?? '�' }}</div>
+                                @if($item->telefono_whatsapp && $item->telefono_whatsapp !== $item->telefono)
+                                <div class="text-xs font-semibold text-emerald-600">WhatsApp: {{ $item->telefono_whatsapp }}</div>
+                                @endif
                                 @if($item->direccionPredeterminada)
                                 <div class="mt-1 max-w-xs truncate text-xs font-semibold text-slate-500" title="{{ $item->direccionPredeterminada->direccion }}">
-                                    {{ $item->direccionPredeterminada->alias }} · {{ $item->direccionPredeterminada->direccion }}
+                                    {{ $item->direccionPredeterminada->alias }} � {{ $item->direccionPredeterminada->direccion }}
                                 </div>
                                 <div class="mt-1 flex flex-wrap gap-1">
-                                    <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[9px] font-black text-sky-700">{{ $item->direcciones_activas_count }} DIRECCIÓN(ES)</span>
+                                    <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[9px] font-black text-sky-700">{{ $item->direcciones_activas_count }} DIRECCI�N(ES)</span>
                                     @if($item->direcciones_sin_clasificar_count > 0)
                                     <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-black text-amber-700">{{ $item->direcciones_sin_clasificar_count }} POR CLASIFICAR</span>
                                     @else
@@ -96,14 +310,14 @@
                                     @endif
                                 </div>
                                 @else
-                                <div class="mt-1 text-xs font-bold text-amber-600">Sin dirección reutilizable</div>
+                                <div class="mt-1 text-xs font-bold text-amber-600">Sin direcci�n reutilizable</div>
                                 @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <div class="text-xs font-bold text-slate-700">Pago: <span class="text-blue-600">{{ $item->condicion_pago }}</span></div>
-                                <span class="inline-flex mt-1 items-center px-2 py-0.5 rounded-full text-[10px] font-medium {{ $item->tipo_cliente === 'Empresa' ? 'bg-blue-100 text-blue-700' : 'bg-purple-100 text-purple-700' }}">
-                                    {{ $item->tipo_cliente }}
-                                </span>
+                                <span class="inline-flex mt-1 items-center px-2 py-0.5 rounded-full text-[10px] font-medium {{ $item->tipo_cliente === 'Empresa' ? 'bg-cyan-100 text-cyan-700' : 'bg-purple-100 text-purple-700' }}">
+    {{ $item->tipo_cliente }}
+</span>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                 <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold {{ $item->estado == 1 ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700' }}">
@@ -124,12 +338,12 @@
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path>
                                         </svg>
                                     </a>
-                                    <button @click="openModal = true; editMode = true; cliente = {{ Illuminate\Support\Js::from($item) }}; const aliasActual = cliente.direccion_predeterminada?.alias || 'Casa'; cliente.direccion_alias_tipo = ['Casa','Negocio','Trabajo'].includes(aliasActual) ? aliasActual : 'Otro'; cliente.direccion_alias_personalizado = cliente.direccion_alias_tipo === 'Otro' ? aliasActual : ''; cliente.zona_sugerida = cliente.zona_reparto_id ? '' : (cliente.sector || '')" class="p-2 text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded-xl transition-all" title="Editar">
+                                    <button @click="abrirModalEdicion({{ Illuminate\Support\Js::from($item) }})" class="p-2 text-gray-500 hover:text-amber-600 hover:bg-amber-50 rounded-xl transition-all" title="Editar">
                                         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path>
                                         </svg>
                                     </button>
-                                    <form method="POST" action="{{ route('clientes.destroy', $item->id) }}" onsubmit="return confirm('¿Estás seguro de modificar el estado operativo de este cliente?');" class="inline-block">
+                                    <form method="POST" action="{{ route('clientes.destroy', $item->id) }}" onsubmit="return confirm('�Est�s seguro de modificar el estado operativo de este cliente?');" class="inline-block">
                                         @csrf
                                         @method('DELETE')
                                         <button type="submit" class="p-2 text-gray-500 {{ $item->estado ? 'hover:text-red-600 hover:bg-red-50' : 'hover:text-emerald-600 hover:bg-emerald-50' }} rounded-xl transition-all" title="{{ $item->estado ? 'Deshabilitar' : 'Habilitar' }}">
@@ -164,171 +378,8 @@
         </div>
 
         {{-- MODAL CELESTE REESTILIZADO (CREAR / EDITAR) --}}
-        <div class="fixed inset-0 z-50 overflow-y-auto" x-show="openModal" x-cloak style="display: none;">
-            <div class="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-                <div class="fixed inset-0 transition-opacity backdrop-blur-md bg-slate-900/30" @click="openModal = false"></div>
-                <span class="hidden sm:inline-block sm:align-middle sm:h-screen">&#8203;</span>
-
-                <div class="inline-block align-bottom bg-white rounded-3xl text-left overflow-hidden shadow-2xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full border border-cyan-100/70"
-                    x-show="openModal" x-transition:enter="ease-out duration-300" x-transition:enter-start="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95" x-transition:enter-end="opacity-100 translate-y-0 sm:scale-100" x-transition:leave="ease-in duration-200" x-transition:leave-start="opacity-100 translate-y-0 sm:scale-100" x-transition:leave-end="opacity-0 translate-y-4 sm:translate-y-0 sm:scale-95">
-
-                    <div class="bg-gradient-to-r from-blue-600 via-cyan-500 to-teal-400 px-6 py-5 flex items-center justify-between shadow-md">
-                        <div class="flex items-center space-x-3">
-                            <svg class="w-6 h-6 text-white animate-pulse" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 21a9.004 9.004 0 008.716-6.747M12 21a9.004 9.004 0 01-8.716-6.747M12 21c2.485 0 4.5-4.03 4.5-9S14.485 3 12 3m0 18c-2.485 0-4.5-4.03-4.5-9s2.015-9 4.5-9m0 0a8.997 8.997 0 017.843 4.582M12 3a8.997 8.997 0 00-7.843 4.582M21 12a8.954 8.954 0 01-1.286 4.512m-14.714 0A8.954 8.954 0 013 12c0-.362.021-.72.063-1.072m17.874 0A8.001 8.001 0 0012 4.5c-4.418 0-8 3.582-8 8a8.001 8.001 0 0014.286 4.512"></path>
-                            </svg>
-                            <h3 class="text-xl font-black text-white tracking-wide" x-text="editMode ? 'Editar Ficha Técnica del Cliente' : 'Dar de Alta Nuevo Cliente'"></h3>
-                        </div>
-                        <button @click="openModal = false" class="p-1.5 rounded-xl bg-white/25 text-white hover:bg-white/40 transition-all">
-                            <svg class="w-5 h-5 stroke-[3]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"></path>
-                            </svg>
-                        </button>
-                    </div>
-
-                    <form :action="editMode ? `/clientes/${cliente.id}` : '{{ route('clientes.store') }}'" method="POST" class="p-6 space-y-5 bg-gradient-to-b from-white to-cyan-50/20">
-                        @csrf
-                        <template x-if="editMode">
-                            <input type="hidden" name="_method" value="PUT">
-                        </template>
-
-                        {{-- Indicador de pasos del asistente --}}
-                        <div>
-                            <div class="grid grid-cols-1 gap-2 sm:grid-cols-3">
-                                @foreach([['1', 'Identidad', 'Datos de identidad y tipo de cliente.'], ['2', 'Despacho', 'Logística de reparto y cobertura.'], ['3', 'Administración', 'Cobros, comprobante y disponibilidad.']] as [$numero, $titulo, $ayuda])
-                                <button type="button" @click="irAPasoCliente({{ $loop->iteration }})"
-                                    class="rounded-xl border px-3 py-2 text-left transition"
-                                    :class="pasoCliente === {{ $loop->iteration }} ? 'border-cyan-500 bg-cyan-50 ring-2 ring-cyan-100' : 'border-cyan-100 bg-cyan-50/40 opacity-65'">
-                                    <span class="block text-[9px] font-black uppercase tracking-widest" :class="pasoCliente >= {{ $loop->iteration }} ? 'text-blue-600' : 'text-slate-400'">Paso {{ $numero }}</span>
-                                    <span class="mt-0.5 block text-xs font-bold text-slate-700">{{ $titulo }}</span>
-                                    <span class="block text-[10px] font-semibold text-slate-400">{{ $ayuda }}</span>
-                                </button>
-                                @endforeach
-                            </div>
-                        </div>
-
-                        {{-- SECCIÓN 1: DATOS DE IDENTIDAD --}}
-                        <div x-show="pasoCliente === 1" x-cloak class="bg-blue-50/50 p-4 rounded-2xl border border-blue-100/40 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div class="sm:col-span-2"><span class="text-xs font-black text-blue-800 uppercase tracking-widest">1. Identidad Base</span></div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Segmentación *</label>
-                                <select name="tipo_cliente" x-model="cliente.tipo_cliente" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-semibold focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm">
-                                    <option value="Persona">Persona Natural (DNI)</option>
-                                    <option value="Empresa">Persona Jurídica (RUC)</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1" x-text="cliente.tipo_cliente === 'Persona' ? 'Número de DNI *' : 'Número de RUC *'"></label>
-                                <input type="text" name="documento" x-model="cliente.documento" :maxlength="cliente.tipo_cliente === 'Empresa' ? 11 : 8" x-on:input="$el.value = $el.value.replace(/[^0-9]/g, '')" :placeholder="cliente.tipo_cliente === 'Persona' ? '8 dígitos' : '11 dígitos'" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-mono focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm" required>
-                            </div>
-                            <div class="sm:col-span-2">
-                                <label class="block text-xs font-bold text-slate-600 mb-1" x-text="cliente.tipo_cliente === 'Persona' ? 'Nombres y Apellidos *' : 'Razón Social *'"></label>
-                                <input type="text" name="nombre" x-model="cliente.nombre" required class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-bold focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm">
-                            </div>
-                        </div>
-
-                        {{-- SECCIÓN 2: LOGÍSTICA DE REPARTO --}}
-                        <div x-show="pasoCliente === 2" x-cloak class="bg-cyan-50/30 p-4 rounded-2xl border border-cyan-100/40 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div class="sm:col-span-2"><span class="text-xs font-black text-cyan-800 uppercase tracking-widest">2. Despacho y logística de reparto</span></div>
-
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Alias de dirección *</label>
-                                <select x-model="cliente.direccion_alias_tipo" required class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-semibold text-slate-700">
-                                    <option value="Casa">Casa</option>
-                                    <option value="Negocio">Negocio</option>
-                                    <option value="Trabajo">Trabajo</option>
-                                    <option value="Otro">Otro</option>
-                                </select>
-                                <input type="hidden" name="direccion_alias" :value="cliente.direccion_alias_tipo === 'Otro' ? cliente.direccion_alias_personalizado : cliente.direccion_alias_tipo">
-                                <input x-cloak x-show="cliente.direccion_alias_tipo === 'Otro'" x-model="cliente.direccion_alias_personalizado" :required="cliente.direccion_alias_tipo === 'Otro'" maxlength="50" placeholder="Ej. Sucursal Centro" class="mt-2 w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-semibold text-slate-700">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Zona de reparto</label>
-                                <select name="zona_reparto_id" x-model="cliente.zona_reparto_id" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-semibold text-slate-700">
-                                    <option value="">No encuentro mi zona</option>@foreach($sedes as $sede)<optgroup label="{{ $sede->nombre }}">@foreach($sede->zonas as $zona)<option value="{{ $zona->id }}">{{ $zona->nombre }} · {{ $zona->distrito }}{{ $zona->sector ? ' / '.$zona->sector : '' }}</option>@endforeach</optgroup>@endforeach
-                                </select>
-                                <p class="mt-1 text-[10px] text-slate-500">La sede, distrito y sector se completan desde la zona.</p>
-                                <input x-cloak x-show="!cliente.zona_reparto_id" name="zona_sugerida" x-model="cliente.zona_sugerida" :required="!cliente.zona_reparto_id && cliente.direccion" maxlength="150" placeholder="Describe tu zona, sector o urbanización" class="mt-2 w-full px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-xl text-sm text-slate-700">
-                                <p x-cloak x-show="!cliente.zona_reparto_id" class="mt-1 text-[10px] font-semibold text-amber-700">Se guardará pendiente de clasificación y no podrá usarse para reparto hasta que administración la revise.</p>
-                            </div>
-
-                            <div class="sm:col-span-2">
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Dirección Completa de Entrega</label>
-                                <input type="text" name="direccion" x-model="cliente.direccion" placeholder="Ej: Av. Los Incas 450 - Oficina 302" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-medium focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm">
-                            </div>
-
-                            <div class="sm:col-span-2">
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Referencia de Ubicación</label>
-                                <input type="text" name="referencia" x-model="cliente.referencia" placeholder="Ej: Frente al parque zonal, puerta reja negra" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-medium focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm">
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Teléfono Logística</label>
-                                <input type="text" name="telefono" x-model="cliente.telefono" maxlength="9" @input="cliente.telefono = $event.target.value.replace(/[^0-9]/g, '')" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-bold focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm" placeholder="987654321">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Correo Electrónico</label>
-                                <input type="email" name="email" x-model="cliente.email" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-semibold focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm" placeholder="correo@empresa.com">
-                            </div>
-                        </div>
-
-                        {{-- SECCIÓN 3: ADMINISTRACIÓN Y COBRANZAS --}}
-                        <div x-show="pasoCliente === 3" x-cloak class="bg-teal-50/30 p-4 rounded-2xl border border-teal-100/40 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div class="sm:col-span-2"><span class="text-xs font-black text-teal-800 uppercase tracking-widest">3. Administración y Finanzas</span></div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Condición de Pago *</label>
-                                <select name="condicion_pago" x-model="cliente.condicion_pago" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-bold focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm">
-                                    <option value="Contado">Contado</option>
-                                    <option value="Semanal">Semanal</option>
-                                    <option value="Mensual">Mensual</option>
-                                    <option value="Credito">Crédito</option>
-                                </select>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold text-slate-600 mb-1">Comprobante Predeterminado *</label>
-                                <select name="comprobante_predeterminado" x-model="cliente.comprobante_predeterminado" class="w-full px-4 py-2.5 bg-white border border-blue-100 rounded-xl text-sm font-bold focus:outline-none focus:border-cyan-400 focus:ring-2 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm">
-                                    <option value="Boleta">Boleta</option>
-                                    <option value="Factura">Factura</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        {{-- Estado (Solo visible al editar) --}}
-                        <template x-if="editMode">
-                            <div>
-                                <label class="block text-xs font-black text-blue-700 uppercase tracking-widest mb-2">Disponibilidad Logística</label>
-                                <select name="estado" x-model="cliente.estado" class="w-full px-4 py-3 bg-white border border-blue-100 rounded-xl text-sm font-bold focus:outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm">
-                                    <option value="1">Habilitado para Despachos e Inventario</option>
-                                    <option value="0">Deshabilitado / Cuenta Bloqueada</option>
-                                </select>
-                            </div>
-                        </template>
-
-                        {{-- Observaciones --}}
-                        <div>
-                            <label class="block text-xs font-black text-blue-700 uppercase tracking-widest mb-2">Observaciones Especiales e Instrucciones Internas</label>
-                            <textarea name="observaciones" x-model="cliente.observaciones" rows="2" placeholder="Ej: Dejar los bidones en la oficina del supervisor..." class="w-full px-4 py-3 bg-white border border-blue-100 rounded-xl text-sm font-medium focus:outline-none focus:border-cyan-400 focus:ring-4 focus:ring-cyan-100 transition-all text-slate-700 shadow-sm"></textarea>
-                        </div>
-
-                        {{-- Acciones del Formulario --}}
-                        <div class="pt-4 border-t border-blue-50 flex flex-col gap-3 sm:flex-row sm:justify-end">
-                            <button type="button" @click="openModal = false" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl transition-all sm:order-1">
-                                Cerrar Ventana
-                            </button>
-                            <button type="button" x-show="pasoCliente > 1" @click="retrocederPasoCliente()" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl transition-all sm:order-2">
-                                Volver
-                            </button>
-                            <button type="button" x-show="pasoCliente < 3" @click="siguientePasoCliente()" class="px-5 py-3 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-sm rounded-xl transition-all sm:order-3">
-                                Continuar
-                            </button>
-                            <button type="submit" x-show="pasoCliente === 3" x-text="editMode ? 'Procesar Cambios' : 'Dar de Alta Cliente'" class="px-5 py-3 bg-gradient-to-r from-blue-600 to-cyan-500 hover:from-blue-700 hover:to-cyan-600 text-white font-black text-sm rounded-xl shadow-lg shadow-blue-100 transition-all sm:order-4">
-                                Procesar Cambios
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
+        @include('clientes.partials.modal-cliente')
 
     </div>
 </x-app-layout>
+

@@ -440,6 +440,30 @@ it('muestra el selector operativo dentro de la tarjeta inicial de planificación
         ->assertSee($repartidor->usuario);
 });
 
+it('usa el whatsapp del cliente cuando es distinto al teléfono de llamadas', function (): void {
+    [$sede, $zona] = coberturaTerritorial();
+    $admin = usuarioTerritorial('SuperAdmin', '71110114');
+    $admin->givePermissionTo(Permission::findOrCreate('modulo delivery', 'web'));
+    Role::findOrCreate('Repartidor', 'web');
+    $cliente = Cliente::create([
+        'tipo_cliente' => 'Persona', 'nombre' => 'Cliente dos números', 'documento' => '71110115',
+        'telefono' => '987654321', 'telefono_whatsapp' => '912345678',
+        'password' => 'secret123', 'estado' => true,
+    ]);
+    Pedido::create([
+        'cliente_id' => $cliente->id, 'codigo_comprobante' => 'PED-WHATSAPP-001', 'metodo_pago' => 'efectivo',
+        'tipo_comprobante' => 'NOTA_VENTA', 'direccion_envio' => 'Zona whatsapp', 'estado_pago' => 'pendiente',
+        'estado_entrega' => 'pendiente', 'sede_id' => $sede->id, 'zona_reparto_id' => $zona->id,
+        'clasificacion_entrega' => 'CLASIFICADA', 'total' => 10,
+    ]);
+
+    $this->actingAs($admin)->get(route('pedidos.index', ['estado' => 'pendiente']))
+        ->assertOk()
+        ->assertSee('tel:987654321', false)
+        ->assertSee('wa.me/51912345678', false)
+        ->assertDontSee('wa.me/51987654321', false);
+});
+
 it('muestra un resumen operativo permanente de los pedidos pendientes sin elegir repartidor', function (): void {
     [$sede, $zona] = coberturaTerritorial();
     $zonaInactiva = ZonaReparto::create([

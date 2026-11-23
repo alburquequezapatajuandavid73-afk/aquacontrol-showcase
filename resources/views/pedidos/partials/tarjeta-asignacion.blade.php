@@ -126,11 +126,13 @@
 
         <div class="flex shrink-0 flex-col items-end gap-1">
             <div class="flex flex-wrap items-center justify-end gap-1">
-                @if($telefonoDigitos !== '')
-                    <a href="tel:{{ $telefonoDigitos }}" class="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-xs text-slate-600 transition hover:border-sky-300 hover:text-sky-700" title="Llamar al cliente" aria-label="Llamar a {{ $pedido->cliente?->nombre }}">
+                @if($telefonoLlamar)
+                    <a href="tel:{{ $telefonoLlamar }}" class="grid h-8 w-8 place-items-center rounded-lg border border-slate-200 bg-white text-xs text-slate-600 transition hover:border-sky-300 hover:text-sky-700" title="Llamar al cliente" aria-label="Llamar a {{ $pedido->cliente?->nombre }}">
                         <span aria-hidden="true">📞</span>
                     </a>
+                @endif
 
+                @if($telefonoWhatsapp)
                     <a href="https://wa.me/{{ $telefonoWhatsapp }}?text={{ urlencode('Hola '.$pedido->cliente?->nombre.', le escribimos por su pedido '.$pedido->codigo_comprobante.'.') }}" target="_blank" rel="noopener" class="grid h-8 w-8 place-items-center rounded-lg border border-emerald-200 bg-emerald-50 text-xs text-emerald-700 transition hover:bg-emerald-100" title="Escribir por WhatsApp" aria-label="Escribir por WhatsApp">
                         <span aria-hidden="true">💬</span>
                     </a>

@@ -80,6 +80,7 @@ class Cliente extends Authenticatable // 👈 Hereda de Authenticatable para el 
         'nombre',
         'documento',
         'telefono',
+        'telefono_whatsapp',
         'email',
         'direccion',
         'referencia',
@@ -118,6 +119,49 @@ class Cliente extends Authenticatable // 👈 Hereda de Authenticatable para el 
     public function tieneAccesoAppActivo(): bool
     {
         return $this->estado && $this->acceso_app_estado === self::ACCESO_ACTIVO;
+    }
+
+    /**
+     * Número telefónico normalizado para marcar (solo dígitos).
+     */
+    public function telefonoParaLlamar(): ?string
+    {
+        $numero = preg_replace('/\D+/', '', (string) $this->telefono);
+
+        return $numero !== '' ? $numero : null;
+    }
+
+    /**
+     * Número de WhatsApp normalizado (solo dígitos). Usa el teléfono
+     * de llamadas cuando el cliente no registró uno distinto.
+     */
+    public function telefonoParaWhatsapp(): ?string
+    {
+        $numero = preg_replace('/\D+/', '', (string) $this->telefono_whatsapp);
+
+        if ($numero === '') {
+            $numero = (string) $this->telefonoParaLlamar();
+        }
+
+        return $numero !== '' ? $numero : null;
+    }
+
+    /**
+     * Número de WhatsApp con código de país para enlaces wa.me.
+     */
+    public function whatsappInternacional(): ?string
+    {
+        $numero = $this->telefonoParaWhatsapp();
+
+        if ($numero === null) {
+            return null;
+        }
+
+        if (strlen($numero) === 9) {
+            return '51'.$numero;
+        }
+
+        return $numero;
     }
 
     public function sede()

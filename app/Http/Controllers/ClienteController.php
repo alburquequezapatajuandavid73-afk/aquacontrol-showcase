@@ -69,7 +69,13 @@ class ClienteController extends Controller
         }
         $sedes = $sedesQuery->with(['zonas' => fn ($q) => $q->where('activo', true)->orderBy('nombre')])->orderBy('nombre')->get();
 
-        return view('clientes.index', compact('clientes', 'search', 'sedes'));
+        $erroresCliente = request()->session()->get('errors', new \Illuminate\Support\MessageBag)->toArray();
+        $erroresCliente = array_map(
+            fn ($mensajes) => implode(' ', is_array($mensajes) ? $mensajes : [$mensajes]),
+            $erroresCliente,
+        );
+
+        return view('clientes.index', compact('clientes', 'search', 'sedes', 'erroresCliente'));
     }
 
     /**
@@ -78,6 +84,7 @@ class ClienteController extends Controller
     public function store(Request $request)
     {
         $validated = $request->validate($this->reglasValidacion($request), $this->mensajesValidacion());
+        $validated = $this->normalizarTelefonoWhatsapp($validated);
         // La cuenta comercial se crea sin una contraseña conocida por el operador.
         // El cliente definirá la suya mediante un enlace temporal de activación.
         $validated['password'] = Str::random(64);
@@ -162,6 +169,7 @@ class ClienteController extends Controller
     {
         $this->autorizarCliente($request, $cliente);
         $validated = $request->validate($this->reglasValidacion($request, $cliente->id), $this->mensajesValidacion());
+        $validated = $this->normalizarTelefonoWhatsapp($validated);
         $emailAnterior = mb_strtolower(trim((string) $cliente->email));
         $emailNuevo = mb_strtolower(trim((string) ($validated['email'] ?? '')));
         $emailCambio = $emailAnterior !== $emailNuevo;
@@ -339,7 +347,7 @@ class ClienteController extends Controller
             ->activos()
             ->buscar($search)
             ->with(['direcciones' => fn ($query) => $query->where('activo', true)->with(['sede', 'zonaReparto'])])
-            ->select('id', 'nombre', 'documento', 'tipo_cliente', 'condicion_pago', 'comprobante_predeterminado', 'telefono', 'email', 'direccion', 'referencia', 'sede_id', 'zona_reparto_id', 'distrito', 'sector', 'estado', 'envases_en_poder');
+            ->select('id', 'nombre', 'documento', 'tipo_cliente', 'condicion_pago', 'comprobante_predeterminado', 'telefono', 'telefono_whatsapp', 'email', 'direccion', 'referencia', 'sede_id', 'zona_reparto_id', 'distrito', 'sector', 'estado', 'envases_en_poder');
 
         if ($request->user() instanceof User) {
             $clientes = $this->sedesOperativas->aplicarAlcance($clientes, $request->user());
@@ -446,6 +454,7 @@ class ClienteController extends Controller
             'nombre' => 'required|string|max:255',
             'documento' => ['required', 'numeric', $longitudRegla, $uniqueRule],
             'telefono' => ['nullable', 'digits:9'],
+            'telefono_whatsapp' => ['nullable', 'digits:9'],
             'email' => ['nullable', 'email:rfc', 'max:255', $emailUniqueRule],
             'direccion' => 'nullable|string|max:255',
             'referencia' => 'nullable|string|max:255',
@@ -481,6 +490,24 @@ class ClienteController extends Controller
     }
 
     /**
+     * Guarda null cuando el cliente usa el mismo número para llamadas y
+     * WhatsApp, de modo que la app y la web apliquen el respaldo automático.
+     *
+     * @param  array<string, mixed>  $datos
+     * @return array<string, mixed>
+     */
+    private function normalizarTelefonoWhatsapp(array $datos): array
+    {
+        $whatsapp = $datos['telefono_whatsapp'] ?? null;
+
+        if (! filled($whatsapp) || $whatsapp === ($datos['telefono'] ?? null)) {
+            $datos['telefono_whatsapp'] = null;
+        }
+
+        return $datos;
+    }
+
+    /**
      * Mensajes personalizados de validación.
      */
     private function mensajesValidacion()
@@ -491,6 +518,7 @@ class ClienteController extends Controller
             'documento.unique' => 'Este número de documento ya se encuentra registrado en el sistema.',
             'email.unique' => 'Este correo electrónico ya pertenece a otro cliente.',
             'telefono.digits' => 'El teléfono debe contener exactamente 9 dígitos.',
+            'telefono_whatsapp.digits' => 'El número de WhatsApp debe contener exactamente 9 dígitos.',
         ];
     }
 }
