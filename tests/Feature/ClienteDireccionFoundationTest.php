@@ -417,6 +417,8 @@ it('conserva el registro movil actual creando su primera direccion sin clasifica
     ])->assertCreated();
 
     $cliente = Cliente::where('documento', '70000005')->firstOrFail();
+    expect($cliente->telefono)->toBe('988777666')
+        ->and($cliente->telefono_whatsapp)->toBeNull();
     $this->assertDatabaseHas('cliente_direcciones', [
         'cliente_id' => $cliente->id,
         'alias' => 'Casa',
@@ -427,6 +429,24 @@ it('conserva el registro movil actual creando su primera direccion sin clasifica
         'es_predeterminada' => true,
         'activo' => true,
     ]);
+});
+
+it('registra el cliente móvil con un whatsapp distinto al teléfono de llamadas', function (): void {
+    $this->postJson('/api/clientes', [
+        'tipo_cliente' => 'Persona',
+        'nombre' => 'Cliente WhatsApp Movil',
+        'documento' => '70000012',
+        'email' => 'whatsapp.movil@direcciones.test',
+        'telefono' => '988777667',
+        'telefono_whatsapp' => '977666557',
+        'password' => 'Password123!',
+    ])->assertCreated();
+
+    $cliente = Cliente::where('documento', '70000012')->firstOrFail();
+    expect($cliente->telefono)->toBe('988777667')
+        ->and($cliente->telefono_whatsapp)->toBe('977666557')
+        ->and($cliente->telefonoParaWhatsapp())->toBe('977666557')
+        ->and($cliente->whatsappInternacional())->toBe('51977666557');
 });
 
 it('registra al cliente móvil con una dirección clasificada desde la zona elegida', function (): void {

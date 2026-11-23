@@ -169,7 +169,7 @@ it('muestra al repartidor únicamente sus entregas asignadas', function (): void
         'tipo_cliente' => 'Persona',
         'nombre' => 'Destino',
         'documento' => '70001010',
-        'telefono' => '987654321',
+        'telefono' => '987654321', 'telefono_whatsapp' => '912345678',
         'email' => null,
         'password' => 'ClaveSegura123',
         'estado' => true,
@@ -216,6 +216,10 @@ it('muestra al repartidor únicamente sus entregas asignadas', function (): void
         ->assertJsonCount(1, 'data')
         ->assertJsonPath('data.0.pedidos.0.pedido_id', $propio->id)
         ->assertJsonPath('data.0.pedidos.0.telefono', '987654321')
+        ->assertJsonPath('data.0.pedidos.0.telefono_whatsapp', '912345678')
+        ->assertJsonPath('data.0.pedidos.0.whatsapp_internacional', '51912345678')
+        ->assertJsonPath('data.0.pedidos.0.telefono_whatsapp', '912345678')
+        ->assertJsonPath('data.0.pedidos.0.whatsapp_internacional', '51912345678')
         ->assertJsonPath('data.0.pedidos.0.nota_adicional', 'Tocar el timbre')
         ->assertJsonPath('data.0.pedidos.0.nro_operacion', '9654')
         ->assertJsonPath('data.0.pedidos.0.sede', 'Sede histórica')

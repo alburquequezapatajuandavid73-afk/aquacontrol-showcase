@@ -40,6 +40,7 @@ class ClienteAuthController extends Controller
             'email' => ['required', 'email:rfc', 'max:255', ReglaEmpresa::unica('clientes', 'email')],
             'password' => ['required', 'max:72', Password::defaults()],
             'telefono' => ['nullable', 'digits:9'],
+            'telefono_whatsapp' => ['nullable', 'digits:9'],
             'direccion' => 'nullable|string|max:255',
             'referencia' => 'nullable|string|max:255',
             // Compatibilidad con versiones móviles anteriores: si no envían alias,
@@ -78,6 +79,13 @@ class ClienteAuthController extends Controller
         $validated['acceso_app_activado_at'] = now();
         $validated['email_verified_at'] = now();
         $validated['creado_como_express'] = false;
+
+        // 3.1 Si el cliente usa el mismo número para llamadas y WhatsApp, se
+        // conserva el teléfono de llamada y se deja el WhatsApp como respaldo.
+        $whatsapp = trim((string) ($validated['telefono_whatsapp'] ?? ''));
+        $validated['telefono_whatsapp'] = ($whatsapp !== '' && $whatsapp !== ($validated['telefono'] ?? null))
+            ? $whatsapp
+            : null;
 
         // 4. Guardar y emitir un token personal para Flutter.
         $cliente = DB::transaction(function () use ($validated): Cliente {

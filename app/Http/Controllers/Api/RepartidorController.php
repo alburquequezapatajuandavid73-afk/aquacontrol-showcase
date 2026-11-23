@@ -245,6 +245,8 @@ final class RepartidorController extends Controller
             'finalizado_at' => $entrega->hora_entrega?->toISOString(),
             'cliente' => $pedido->cliente?->nombre,
             'telefono' => $pedido->cliente?->telefono,
+            'telefono_whatsapp' => $pedido->cliente?->telefonoParaWhatsapp(),
+            'whatsapp_internacional' => $pedido->cliente?->whatsappInternacional(),
             // Campos planos conservados para versiones móviles anteriores.
             'direccion' => $destino['direccion'],
             'direccion_alias' => $destino['alias'],

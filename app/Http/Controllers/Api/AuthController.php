@@ -132,9 +132,11 @@ final class AuthController extends Controller
             'nombre' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email:rfc', 'max:255', Rule::unique($tabla, 'email')->ignore($autenticable->getKey())],
             'telefono' => ['nullable', 'string', 'regex:/^\d{9}$/'],
+            'telefono_whatsapp' => ['nullable', 'string', 'regex:/^\d{9}$/'],
             'current_password' => ['nullable', 'string', 'max:255'],
         ], [
             'telefono.regex' => 'El teléfono debe contener 9 dígitos.',
+            'telefono_whatsapp.regex' => 'El número de WhatsApp debe contener 9 dígitos.',
         ]);
 
         $emailActual = mb_strtolower(trim((string) $autenticable->getAttribute('email')));
@@ -150,6 +152,13 @@ final class AuthController extends Controller
             $autenticable->setAttribute('email', mb_strtolower(trim($data['email'])));
             $telefono = trim((string) ($data['telefono'] ?? ''));
             $autenticable->setAttribute('telefono', $telefono !== '' ? $telefono : null);
+            if ($autenticable instanceof Cliente && array_key_exists('telefono_whatsapp', $data)) {
+                $whatsapp = trim((string) $data['telefono_whatsapp']);
+                $autenticable->setAttribute(
+                    'telefono_whatsapp',
+                    $whatsapp !== '' && $whatsapp !== $telefono ? $whatsapp : null,
+                );
+            }
             $autenticable->save();
         });
 
@@ -248,6 +257,8 @@ final class AuthController extends Controller
                 'documento' => $autenticable->documento,
                 'tipo_cliente' => $autenticable->tipo_cliente,
                 'telefono' => $autenticable->telefono,
+                'telefono_whatsapp' => $autenticable->telefono_whatsapp,
+                'whatsapp' => $autenticable->telefonoParaWhatsapp(),
                 'email' => $autenticable->email,
                 'direccion' => $autenticable->direccion,
                 'referencia' => $autenticable->referencia,
@@ -273,6 +284,8 @@ final class AuthController extends Controller
             'documento' => $autenticable->getAttribute('dni'),
             'email' => $autenticable->getAttribute('email'),
             'telefono' => $autenticable->getAttribute('telefono'),
+            'telefono_whatsapp' => null,
+            'whatsapp' => $autenticable->getAttribute('telefono'),
             'sede' => $autenticable->sede ? ['id' => $autenticable->sede->id, 'nombre' => $autenticable->sede->nombre] : null,
             'zona_principal' => $zonaPrincipal ? ['id' => $zonaPrincipal->id, 'nombre' => $zonaPrincipal->nombre] : null,
             'zonas_apoyo' => $zonasApoyo,

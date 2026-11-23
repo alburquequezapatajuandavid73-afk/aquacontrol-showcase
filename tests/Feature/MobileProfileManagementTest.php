@@ -56,6 +56,42 @@ it('actualiza datos personales del cliente y no admite alterar su identidad o ro
     expect($cliente->fresh()->documento)->toBe('75550001');
 });
 
+it('actualiza el whatsapp del cliente manteniendo el teléfono como respaldo cuando son iguales', function (): void {
+    $cliente = clienteParaPerfil();
+    $token = $cliente->createToken('flutter_app', ['role:cliente'])->plainTextToken;
+
+    $this->withToken($token)->patchJson('/api/perfil', [
+        'nombre' => $cliente->nombre,
+        'email' => $cliente->email,
+        'telefono' => '977666555',
+        'telefono_whatsapp' => '977666555',
+    ])->assertOk()
+        ->assertJsonPath('data.usuario.telefono_whatsapp', null)
+        ->assertJsonPath('data.usuario.whatsapp', '977666555');
+
+    expect($cliente->fresh()->telefono_whatsapp)->toBeNull();
+
+    $this->withToken($token)->patchJson('/api/perfil', [
+        'nombre' => $cliente->nombre,
+        'email' => $cliente->email,
+        'telefono' => '977666555',
+        'telefono_whatsapp' => '912345678',
+    ])->assertOk()
+        ->assertJsonPath('data.usuario.telefono_whatsapp', '912345678');
+
+    expect($cliente->fresh()->telefono_whatsapp)->toBe('912345678');
+
+    // Versiones anteriores de la app no envían el campo y conservan el valor guardado.
+    $this->app['auth']->forgetGuards();
+    $this->withToken($token)->patchJson('/api/perfil', [
+        'nombre' => $cliente->fresh()->nombre,
+        'email' => $cliente->fresh()->email,
+        'telefono' => '977666555',
+    ])->assertOk();
+
+    expect($cliente->fresh()->telefono_whatsapp)->toBe('912345678');
+});
+
 it('exige la contraseña actual solo cuando se modifica el correo', function (): void {
     $cliente = clienteParaPerfil();
     $token = $cliente->createToken('flutter_app', ['role:cliente'])->plainTextToken;
