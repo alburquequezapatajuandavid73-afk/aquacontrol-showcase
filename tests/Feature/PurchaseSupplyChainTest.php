@@ -200,10 +200,26 @@ it('deshabilita el ingreso valorizado legado y muestra proveedores con métricas
         ->assertOk()
         ->assertSee('Químicos del Norte SAC')
         ->assertSee('999888777');
+    Compra::create([
+        'proveedor_id' => $proveedor->id, 'user_id' => $usuario->id,
+        'tipo_comprobante' => 'FACTURA', 'serie_numero' => 'F001-000001',
+        'fecha_compra' => now(), 'subtotal' => 10, 'igv' => 0, 'total' => 10,
+        'estado_pago' => 'PAGADO', 'estado_compra' => Compra::RECIBIDA,
+        'recibido_at' => now(), 'recibido_por_user_id' => $usuario->id,
+    ]);
+
+    $this->get(route('compras.index'))
+        ->assertOk()
+        ->assertSee('Registró: '.$usuario->usuario)
+        ->assertSee('Recibió: '.$usuario->usuario)
+        ->assertDontSee('Usuario no disponible');
+
     $this->get(route('proveedores.show', $proveedor))
         ->assertOk()
         ->assertSee('ventas@quimicos.test')
-        ->assertSee('Historial de compras');
+        ->assertSee('Historial de compras')
+        ->assertSee('Registró: '.$usuario->usuario)
+        ->assertSee('Recibió: '.$usuario->usuario);
 });
 
 it('rechaza insumos no autorizados para el proveedor y lotes vencidos', function (): void {

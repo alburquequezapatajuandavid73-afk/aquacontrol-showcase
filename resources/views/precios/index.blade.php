@@ -1,5 +1,6 @@
 <x-app-layout>
     <div
+        id="modulo-tarifas"
         class="min-h-screen bg-slate-50/70 py-8"
         x-data="tarifasUI()"
         x-effect="document.body.classList.toggle('overflow-hidden', modalNueva || modalBorrador || modalDetalle || confirmarPublicacion || confirmarDescarte)"
@@ -64,34 +65,38 @@
 
             @if($tarifaActiva)
                 <section class="overflow-hidden rounded-2xl border border-emerald-100 bg-white shadow-sm">
-                    <div class="flex flex-col gap-3 bg-gradient-to-r from-emerald-600 to-teal-600 p-5 text-white sm:flex-row sm:items-center sm:justify-between">
+                    <div class="tarifa-hero flex flex-col gap-3 p-5 text-white sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <span class="rounded-full bg-white/20 px-2.5 py-1 text-[10px] font-black uppercase tracking-wider">En uso ahora</span>
                             <h2 class="mt-2 text-xl font-black">{{ $tarifaActiva->nombre_version }}</h2>
-                            <p class="mt-1 text-xs text-emerald-100">Precio regular hasta {{ $tarifaActiva->limite_unidades }} unidades · mayorista desde {{ $tarifaActiva->limite_unidades + 1 }}.</p>
+                            <p class="mt-1 text-xs tarifa-hero-muted">Precio regular hasta {{ $tarifaActiva->limite_unidades }} unidades · mayorista desde {{ $tarifaActiva->limite_unidades + 1 }}.</p>
                         </div>
                         <p class="rounded-xl bg-white/10 px-3 py-2 text-xs font-bold">{{ $tarifaActiva->fecha_inicio?->format('d/m/Y') ?? 'Inicio inmediato' }} → {{ $tarifaActiva->fecha_fin?->format('d/m/Y') ?? 'Sin vencimiento' }}</p>
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="data-table min-w-[850px]">
+                        <table class="data-table w-full min-w-[850px]">
                             <thead>
                                 <tr>
-                                    <th>Producto</th>
-                                    <th class="bg-cyan-50/70 text-right text-cyan-800">Planta regular</th>
-                                    <th class="bg-cyan-50/70 text-right text-cyan-800">Reparto regular</th>
-                                    <th class="bg-amber-50/70 text-right text-amber-800">Planta mayorista</th>
-                                    <th class="bg-amber-50/70 text-right text-amber-800">Reparto mayorista</th>
+                                    <th rowspan="2" class="align-bottom">Producto</th>
+                                    <th colspan="2" class="text-center">Precio regular</th>
+                                    <th colspan="2" class="border-l border-slate-200 text-center">Precio mayorista</th>
+                                </tr>
+                                <tr>
+                                    <th class="text-right">Planta</th>
+                                    <th class="text-right">Reparto</th>
+                                    <th class="border-l border-slate-200 text-right">Planta</th>
+                                    <th class="text-right">Reparto</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 @forelse($tarifaActiva->detalles->sortBy('producto_nombre') as $detalle)
-                                    <tr class="hover:bg-slate-50">
-                                        <td class="font-bold text-slate-800">{{ $detalle->producto?->nombreProducto ?? $detalle->producto_nombre }}</td>
-                                        <td class="bg-cyan-50/20 text-right">S/ {{ number_format((float) $detalle->precio_planta, 2) }}</td>
-                                        <td class="bg-cyan-50/20 text-right">S/ {{ number_format((float) $detalle->precio_delivery, 2) }}</td>
-                                        <td class="bg-amber-50/20 text-right">S/ {{ number_format((float) $detalle->precio_mayor_planta, 2) }}</td>
-                                        <td class="bg-amber-50/20 text-right">S/ {{ number_format((float) $detalle->precio_mayor_delivery, 2) }}</td>
+                                    <tr>
+                                        <td class="font-semibold text-slate-800">{{ $detalle->producto?->nombreProducto ?? $detalle->producto_nombre }}</td>
+                                        <td class="text-right tabular-nums">S/ {{ number_format((float) $detalle->precio_planta, 2) }}</td>
+                                        <td class="text-right tabular-nums">S/ {{ number_format((float) $detalle->precio_delivery, 2) }}</td>
+                                        <td class="border-l border-slate-200 text-right tabular-nums">S/ {{ number_format((float) $detalle->precio_mayor_planta, 2) }}</td>
+                                        <td class="text-right tabular-nums">S/ {{ number_format((float) $detalle->precio_mayor_delivery, 2) }}</td>
                                     </tr>
                                 @empty
                                     <tr>
@@ -630,24 +635,28 @@
                     </div>
 
                     <div class="max-h-[65vh] overflow-auto">
-                        <table class="data-table min-w-[780px]">
+                        <table class="data-table w-full min-w-[780px]">
                             <thead class="sticky top-0 z-10">
                                 <tr>
-                                    <th>Producto</th>
-                                    <th class="text-right">Planta regular</th>
-                                    <th class="text-right">Reparto regular</th>
-                                    <th class="text-right">Planta mayorista</th>
-                                    <th class="text-right">Reparto mayorista</th>
+                                    <th rowspan="2" class="align-bottom">Producto</th>
+                                    <th colspan="2" class="text-center">Precio regular</th>
+                                    <th colspan="2" class="border-l border-slate-200 text-center">Precio mayorista</th>
+                                </tr>
+                                <tr>
+                                    <th class="text-right">Planta</th>
+                                    <th class="text-right">Reparto</th>
+                                    <th class="border-l border-slate-200 text-right">Planta</th>
+                                    <th class="text-right">Reparto</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <template x-for="(detalle, indice) in tarifaSeleccionada.detalles" :key="indice">
                                     <tr>
-                                        <td class="font-bold text-slate-800" x-text="detalle.producto"></td>
-                                        <td class="text-right" x-text="moneda(detalle.precio_planta)"></td>
-                                        <td class="text-right" x-text="moneda(detalle.precio_delivery)"></td>
-                                        <td class="bg-amber-50/40 text-right" x-text="moneda(detalle.precio_mayor_planta)"></td>
-                                        <td class="bg-amber-50/40 text-right" x-text="moneda(detalle.precio_mayor_delivery)"></td>
+                                        <td class="font-semibold text-slate-800" x-text="detalle.producto"></td>
+                                        <td class="text-right tabular-nums" x-text="moneda(detalle.precio_planta)"></td>
+                                        <td class="text-right tabular-nums" x-text="moneda(detalle.precio_delivery)"></td>
+                                        <td class="border-l border-slate-200 text-right tabular-nums" x-text="moneda(detalle.precio_mayor_planta)"></td>
+                                        <td class="text-right tabular-nums" x-text="moneda(detalle.precio_mayor_delivery)"></td>
                                     </tr>
                                 </template>
                                 <tr x-show="!tarifaSeleccionada.detalles.length">
@@ -723,6 +732,80 @@
 
     
 </x-app-layout>
+
+{{-- Estilos del módulo de tarifas: refuerzan el modo oscuro sin alterar la lógica.
+     Se encapsulan bajo #modulo-tarifas porque las utilidades @apply de .surface,
+     .btn-secondary y .data-table se compilan a blanco fijo y no heredan la paleta. --}}
+<style>
+    #modulo-tarifas .tarifa-hero {
+        background-image: linear-gradient(to right, #059669, #0d9488);
+    }
+    #modulo-tarifas .tarifa-hero-muted { color: #d1fae5; }
+
+    :root[data-oscuro] #modulo-tarifas .surface,
+    :root[data-oscuro] #modulo-tarifas .btn-secondary,
+    :root[data-oscuro] #modulo-tarifas .data-table tbody {
+        background-color: rgb(var(--ac-superficie));
+    }
+    :root[data-oscuro] #modulo-tarifas .btn-secondary {
+        border-color: rgb(var(--ac-neutro-300));
+        color: rgb(var(--ac-neutro-700));
+    }
+    :root[data-oscuro] #modulo-tarifas .btn-secondary:hover {
+        background-color: rgb(var(--ac-neutro-100));
+        border-color: rgb(var(--ac-neutro-400));
+    }
+    :root[data-oscuro] #modulo-tarifas .data-table tbody tr:hover {
+        background-color: rgb(var(--ac-primario-900));
+    }
+
+    /* Degradado del bloque "En uso ahora": en oscuro se mantiene profundo para
+       conservar el contraste del texto blanco. */
+    :root[data-oscuro] #modulo-tarifas .tarifa-hero {
+        background-image: linear-gradient(to right, #065f46, #115e59);
+    }
+    :root[data-oscuro] #modulo-tarifas .tarifa-hero .bg-white\/20 {
+        background-color: rgb(255 255 255 / .15);
+    }
+    :root[data-oscuro] #modulo-tarifas .tarifa-hero .bg-white\/10 {
+        background-color: rgb(255 255 255 / .1);
+    }
+
+    /* Los botones ámbar llevan texto slate-950; en oscuro esa escala se invierte a
+       casi blanco y queda ilegible sobre el ámbar. Se fija un tono oscuro legible. */
+    :root[data-oscuro] #modulo-tarifas .bg-amber-500.text-slate-950 {
+        color: #0f172a;
+    }
+
+    /* Velo de los modales: bg-slate-950/xx no recibe la inversión de la escala. */
+    :root[data-oscuro] #modulo-tarifas .bg-slate-950\/65,
+    :root[data-oscuro] #modulo-tarifas .bg-slate-950\/70 {
+        background-color: rgb(2 6 23 / .7);
+    }
+
+    /* Fondos azules: las reglas globales los mapean a --ac-neutro-800/700, que en
+       oscuro están invertidos y resultan claros. Se fuerzan superficies oscuras. */
+    :root[data-oscuro] #modulo-tarifas .bg-blue-50,
+    :root[data-oscuro] #modulo-tarifas .bg-blue-50\/40,
+    :root[data-oscuro] #modulo-tarifas .bg-blue-50\/50,
+    :root[data-oscuro] #modulo-tarifas .bg-blue-50\/60,
+    :root[data-oscuro] #modulo-tarifas .hover\:bg-blue-50:hover {
+        background-color: rgb(var(--ac-neutro-100));
+    }
+    :root[data-oscuro] #modulo-tarifas .bg-blue-100,
+    :root[data-oscuro] #modulo-tarifas .hover\:bg-blue-100:hover {
+        background-color: rgb(var(--ac-neutro-200));
+    }
+
+    /* Bordes y anillos azules tenues para que no destaquen como líneas claras. */
+    :root[data-oscuro] #modulo-tarifas .border-blue-100,
+    :root[data-oscuro] #modulo-tarifas .border-blue-200 {
+        border-color: rgb(var(--ac-neutro-600));
+    }
+    :root[data-oscuro] #modulo-tarifas .ring-blue-100 {
+        --tw-ring-color: rgb(var(--ac-neutro-600));
+    }
+</style>
 <script>
         function tarifasUI() {
             return {

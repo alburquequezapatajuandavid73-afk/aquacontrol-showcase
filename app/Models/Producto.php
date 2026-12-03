@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Models\Concerns\PerteneceAEmpresa;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Producto extends Model
 {
@@ -18,7 +19,9 @@ class Producto extends Model
         'unidad_medida',
         'stock_minimo',
         'stock_maximo',
+        'vida_util_dias',
         'stock',
+        'costo_promedio',
         'tipoProducto',
         'incluye_envase',
         'categoria_id', // 👈 AGREGADO
@@ -30,9 +33,11 @@ class Producto extends Model
 
     protected $casts = [
         'id' => 'integer',
-        'stock' => 'integer',
+        'stock' => 'decimal:3',
         'stock_minimo' => 'integer',
         'stock_maximo' => 'integer',
+        'vida_util_dias' => 'integer',
+        'costo_promedio' => 'decimal:4',
         'estado' => 'boolean',
         'incluye_envase' => 'boolean',
         'categoria_id' => 'integer', // 👈 AGREGADO
@@ -105,5 +110,11 @@ class Producto extends Model
     public function reservasStock()
     {
         return $this->hasMany(ReservaStockPedido::class);
+    }
+
+    /** Lotes de producto terminado (Fase 1, P1-3). */
+    public function lotesProducto(): HasMany
+    {
+        return $this->hasMany(LoteProducto::class, 'producto_id');
     }
 }

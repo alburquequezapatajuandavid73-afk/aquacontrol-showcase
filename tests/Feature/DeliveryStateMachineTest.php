@@ -6,6 +6,7 @@ use App\Models\IncidenciaReparto;
 use App\Models\Pedido;
 use App\Models\Producto;
 use App\Models\RepartoLote;
+use App\Models\ReservaStockPedido;
 use App\Models\Sede;
 use App\Models\User;
 use App\Models\Venta;
@@ -336,6 +337,11 @@ it('devuelve todo el pedido cuando el cliente rechaza la entrega', function (): 
     $repartidor = usuarioDelivery('Repartidor', '44556692');
     $producto = productoDelivery(10);
     $pedido = pedidoDelivery(clienteDelivery(), $producto, 1, 3);
+    $pedido->reservasStock()->create([
+        'producto_id' => $producto->id,
+        'cantidad' => 3,
+        'estado' => ReservaStockPedido::RESERVADA,
+    ]);
     $lote = app(DeliveryService::class)->asignarLote([$pedido->id], $repartidor->id, $admin->id);
     app(DeliveryService::class)->iniciarLote($lote->id, $repartidor->id);
 
@@ -345,14 +351,16 @@ it('devuelve todo el pedido cuando el cliente rechaza la entrega', function (): 
     ]);
 
     expect((int) $producto->refresh()->stock)->toBe(10)
-        ->and($pedido->refresh()->estado_entrega)->toBe('reprogramacion_pendiente');
+        ->and($pedido->refresh()->estado_entrega)->toBe(DeliveryService::CON_INCIDENCIA)
+        ->and($pedido->reservasStock()->where('estado', ReservaStockPedido::RESERVADA)->count())->toBe(0)
+        ->and($pedido->reservasStock()->where('estado', ReservaStockPedido::LIBERADA)->count())->toBe(1);
     $this->assertDatabaseHas('incidencias_reparto', [
         'tipo' => 'cliente_refuso', 'afecta_inventario' => false, 'cantidad' => 0,
     ]);
     $this->assertDatabaseCount('mermas', 0);
     $this->assertDatabaseHas('tracking_eventos', [
         'pedido_id' => $pedido->id,
-        'estado' => 'REPROGRAMACION_PENDIENTE',
+        'estado' => 'CON_INCIDENCIA',
         'incidencia_tipo' => 'cliente_refuso',
     ]);
 });

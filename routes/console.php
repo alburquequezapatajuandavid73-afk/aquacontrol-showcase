@@ -24,6 +24,12 @@ Schedule::command('tracking:publicar-pendientes --limite=100')
 
 // Retira tokens de recuperación vencidos para minimizar datos sensibles retenidos.
 Schedule::command('auth:clear-resets')->daily();
+
+// Fase 0 vencimientos: marca lotes vencidos con saldo antes de la operación diaria,
+// así el estado en base coincide con lo que el consumo FEFO ya descarta.
+Schedule::command('inventario:marcar-vencidos')
+    ->dailyAt('00:05')
+    ->withoutOverlapping();
 // Cada empresa publica y vence sus propias tarifas.
 Schedule::call(fn () => app(EmpresaActual::class)->paraCada(fn () => app(PrecioService::class)->sincronizarVigencia()))
     ->everyMinute()

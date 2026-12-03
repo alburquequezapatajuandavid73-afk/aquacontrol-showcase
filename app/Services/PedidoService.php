@@ -181,9 +181,10 @@ final class PedidoService
             if (! in_array($pedido->estado_entrega, [
                 DeliveryService::PENDIENTE,
                 DeliveryService::REPROGRAMACION_PENDIENTE,
+                DeliveryService::CON_INCIDENCIA,
             ], true)) {
                 throw ValidationException::withMessages([
-                    'pedido' => 'Solo se puede cancelar un pedido pendiente que todavía no salió a ruta.',
+                    'pedido' => 'Solo se puede cancelar un pedido pendiente, reprogramable o con incidencia no reprogramable que todavía no salió a ruta.',
                 ]);
             }
             if ($pedido->stock_despachado_at !== null) {

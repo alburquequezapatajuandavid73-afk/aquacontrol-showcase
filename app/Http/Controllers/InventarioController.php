@@ -5,16 +5,23 @@ namespace App\Http\Controllers;
 use App\Models\Actividad;
 use App\Models\Categoria;
 use App\Models\Cliente;
+use App\Models\LoteInventario;
 use App\Models\MovimientoEnvase;
 use App\Models\Producto;
+use App\Models\ReservaStockPedido;
 use App\Services\EnvaseService;
+use App\Services\InventarioAlertasService;
 use App\Services\LoteInventarioService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class InventarioController extends Controller
 {
-    public function __construct(private readonly LoteInventarioService $lotes, private readonly EnvaseService $envases) {}
+    public function __construct(
+        private readonly LoteInventarioService $lotes,
+        private readonly EnvaseService $envases,
+        private readonly InventarioAlertasService $alertasService,
+    ) {}
 
     /**
      * Muestra la pantalla unificada de inventarios (Racks e Insumos).
@@ -44,8 +51,30 @@ class InventarioController extends Controller
             'unidades' => (int) Producto::sum('stock'),
             'criticos' => Producto::whereColumn('stock', '<=', 'stock_minimo')->count(),
         ];
+        $alertas = [
+            'productos_sin_costo' => Producto::query()->where('estado', true)->where('costo_promedio', '<=', 0)->orderBy('nombreProducto')->limit(3)->get(),
+            'lotes_vencidos' => LoteInventario::query()->where('saldo_actual', '>', 0)->whereDate('fecha_vencimiento', '<', today())->limit(3)->get(),
+            'lotes_por_vencer' => LoteInventario::query()
+                ->where('saldo_actual', '>', 0)
+                ->where('estado', 'DISPONIBLE')
+                ->whereNotNull('fecha_vencimiento')
+                ->whereDate('fecha_vencimiento', '>=', today())
+                ->whereDate('fecha_vencimiento', '<=', today()->addDays((int) config('inventario.dias_alerta_vencimiento', 7)))
+                ->orderBy('fecha_vencimiento')
+                ->limit(3)
+                ->get(),
+            'reservas_activas' => ReservaStockPedido::query()->where('estado', ReservaStockPedido::RESERVADA)->count(),
+        ];
 
-        return view('inventarios.index', compact('productos', 'categorias', 'resumen', 'filtros'));
+        return view('inventarios.index', compact('productos', 'categorias', 'resumen', 'filtros', 'alertas'));
+    }
+
+    /**
+     * Notificable JSON de alertas para el frontend de inventarios (Bloque C).
+     */
+    public function alertas()
+    {
+        return response()->json($this->alertasService->notificables());
     }
 
     /**

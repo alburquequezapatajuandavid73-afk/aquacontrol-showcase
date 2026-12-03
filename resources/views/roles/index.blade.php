@@ -27,38 +27,7 @@
         </div>
 
         {{-- Aviso de gobierno del catálogo --}}
-        <div class="rounded-2xl border border-blue-200 bg-blue-50 p-4 text-sm text-blue-900" role="note">
-            <p class="font-bold">El SuperAdmin administra los permisos del sistema.</p>
-            <p class="mt-1 text-blue-800">
-                El catálogo de roles es compartido entre todas las empresas: los administradores de empresa y de
-                sucursal solo asignan roles existentes a su equipo, nunca crean ni modifican permisos.
-            </p>
-        </div>
-
-        {{-- Catálogo de módulos habilitables para roles personalizados --}}
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div class="px-6 py-4 border-b border-gray-100">
-                <h2 class="text-base font-bold text-slate-800">Catálogo de módulos</h2>
-                <p class="mt-1 text-sm text-slate-500">Módulos habilitables para los roles personalizados. El rol SuperAdmin conserva el control total del catálogo compartido.</p>
-            </div>
-            <div class="grid grid-cols-1 gap-6 p-6 sm:grid-cols-2">
-                @foreach($permissionCatalog::selectableGroups() as $groupName => $group)
-                    <section class="rounded-2xl border border-slate-200 bg-slate-50/60 p-4">
-                        <h3 class="text-sm font-extrabold text-slate-800">{{ $groupName }}</h3>
-                        <ul class="mt-2 space-y-1.5">
-                            @foreach($group['permissions'] as $permissionName => $permission)
-                                <li class="text-sm text-slate-600">
-                                    <span class="font-bold text-slate-800">{{ $permission['label'] }}</span>
-                                    @if($permissionName === 'modulo roles')
-                                        <span class="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-800">Solo SuperAdmin</span>
-                                    @endif
-                                </li>
-                            @endforeach
-                        </ul>
-                    </section>
-                @endforeach
-            </div>
-        </div>
+        
 
         {{-- Tabla de roles --}}
         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">

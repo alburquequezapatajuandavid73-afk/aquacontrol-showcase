@@ -84,19 +84,41 @@ final class ReconciliarIncidenciasRepartoAntiguas extends Command
                     }
                 }
 
-                $pedido->reservasStock()->update([
-                    'estado' => ReservaStockPedido::RESERVADA,
-                    'consumida_at' => null,
-                    'liberada_at' => null,
-                ]);
+                $reprogramar = IncidenciaReparto::debeReprogramar($incidencia->tipo);
+                $reservaLiberada = $pedido->reservasStock->every(
+                    fn (ReservaStockPedido $reserva): bool => $reserva->estado === ReservaStockPedido::LIBERADA,
+                );
+                if (! $reprogramar && $reservaLiberada && $yaConcilioEnvases) {
+                    // CLIENTE_REFUSO permanece en CON_INCIDENCIA: ya está conciliado.
+                    return;
+                }
+
+                if ($reprogramar) {
+                    $pedido->reservasStock()->update([
+                        'estado' => ReservaStockPedido::RESERVADA,
+                        'consumida_at' => null,
+                        'liberada_at' => null,
+                    ]);
+                } else {
+                    $pedido->reservasStock()->update([
+                        'estado' => ReservaStockPedido::LIBERADA,
+                        'consumida_at' => null,
+                        'liberada_at' => now(),
+                    ]);
+                }
+                $estadoDestino = $reprogramar
+                    ? DeliveryService::REPROGRAMACION_PENDIENTE
+                    : DeliveryService::CON_INCIDENCIA;
                 $pedido->update([
-                    'estado_entrega' => DeliveryService::REPROGRAMACION_PENDIENTE,
+                    'estado_entrega' => $estadoDestino,
                     'stock_despachado_at' => null,
                 ]);
                 $tracking->registrar(
                     $pedido->refresh(),
-                    DeliveryService::REPROGRAMACION_PENDIENTE,
-                    'La entrega presentó una incidencia. Prepararemos la reposición del mismo pedido sin costo adicional.',
+                    $estadoDestino,
+                    $reprogramar
+                        ? 'La entrega presentó una incidencia. Prepararemos la reposición del mismo pedido sin costo adicional.'
+                        : 'El cliente rechazó el pedido; el stock volvió a planta y la planta revisará la incidencia.',
                 );
                 $procesados++;
             }, 3));

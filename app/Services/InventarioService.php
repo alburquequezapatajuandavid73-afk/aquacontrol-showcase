@@ -12,14 +12,14 @@ final class InventarioService
 {
     public function __construct(private readonly KardexService $kardex) {}
 
-    public function registrarIngreso(Model $entidad, float $cantidad, string $concepto, ?string $lote = null, ?float $costoUnitario = null, ?int $userId = null, string $categoria = 'ENTREGA', ?string $referenciaTipo = null, ?int $referenciaId = null): HistorialInventario
+    public function registrarIngreso(Model $entidad, float $cantidad, string $concepto, ?string $lote = null, ?float $costoUnitario = null, ?int $userId = null, string $categoria = 'ENTREGA', ?string $referenciaTipo = null, ?int $referenciaId = null, ?int $loteProductoId = null): HistorialInventario
     {
-        return $this->kardex->registrarIngreso($entidad, $cantidad, $concepto, $lote, $costoUnitario, $userId, $categoria, $referenciaTipo, $referenciaId);
+        return $this->kardex->registrarIngreso($entidad, $cantidad, $concepto, $lote, $costoUnitario, $userId, $categoria, $referenciaTipo, $referenciaId, $loteProductoId);
     }
 
-    public function registrarEgreso(Model $entidad, float $cantidad, string $concepto, ?string $lote = null, ?float $costoUnitario = null, ?int $userId = null, string $categoria = 'SALIDA', ?string $referenciaTipo = null, ?int $referenciaId = null): HistorialInventario
+    public function registrarEgreso(Model $entidad, float $cantidad, string $concepto, ?string $lote = null, ?float $costoUnitario = null, ?int $userId = null, string $categoria = 'SALIDA', ?string $referenciaTipo = null, ?int $referenciaId = null, ?int $loteProductoId = null): HistorialInventario
     {
-        return $this->kardex->registrarEgreso($entidad, $cantidad, $concepto, $lote, $costoUnitario, $userId, $categoria, $referenciaTipo, $referenciaId);
+        return $this->kardex->registrarEgreso($entidad, $cantidad, $concepto, $lote, $costoUnitario, $userId, $categoria, $referenciaTipo, $referenciaId, $loteProductoId);
     }
 
     public function registrarAjuste(Model $entidad, float $stockFisico, string $justificacion, ?int $userId = null): HistorialInventario

@@ -14,6 +14,7 @@ use App\Http\Controllers\EmpresaController;
 use App\Http\Controllers\EmpresaTerritorioController;
 use App\Http\Controllers\InventarioController;
 use App\Http\Controllers\KardexController;
+use App\Http\Controllers\LoteProductoController;
 use App\Http\Controllers\MermaController;
 use App\Http\Controllers\PedidoController;
 use App\Http\Controllers\Plataforma\AparienciaController as PlataformaAparienciaController;
@@ -159,6 +160,7 @@ Route::middleware(['auth', 'check.estado', ResolverEmpresaActual::class, Resolve
     // 📦 MÓDULO DE INVENTARIO CENTRAL (Consulta y Despacho en Racks)
     Route::middleware('permission:modulo inventario')->group(function () {
         Route::get('/inventarios/racks', [InventarioController::class, 'index'])->name('inventarios.index');
+        Route::get('/inventarios/alertas', [InventarioController::class, 'alertas'])->name('inventarios.alertas');
         Route::get('/inventarios/historial', [KardexController::class, 'index'])->name('inventarios.historial');
         Route::get('/inventarios/kardex/feed', [KardexController::class, 'feed'])->name('kardex.feed');
         Route::get('/inventarios/kardex/movimientos/{movimiento}/pdf', [KardexController::class, 'movimientoPdf'])->name('kardex.movimientos.pdf');
@@ -190,6 +192,7 @@ Route::middleware(['auth', 'check.estado', ResolverEmpresaActual::class, Resolve
 
         Route::get('/produccion/materia-prima', [ProduccionController::class, 'materiaPrimaIndex'])->name('produccion.materiaprima');
         Route::get('/produccion/materia-prima/{inventario}/lotes', [ProduccionController::class, 'lotes'])->name('inventarios.lotes');
+        Route::post('/produccion/materia-prima/{inventario}/lotes/{lote}/baja', [ProduccionController::class, 'darDeBajaLote'])->name('inventarios.lotes.baja');
         Route::post('/produccion/materia-prima/comprar', [ProduccionController::class, 'comprarLote'])->name('inventarios.comprar');
         Route::post('/produccion/materia-prima/nuevo-insumo', [ProduccionController::class, 'storeInsumo'])->name('inventarios.storeInsumo');
         Route::post('/produccion/categorias-insumo', [CategoriaInsumoController::class, 'store'])->name('inventarios.categoriasInsumo.store');
@@ -212,6 +215,12 @@ Route::middleware(['auth', 'check.estado', ResolverEmpresaActual::class, Resolve
 
         Route::get('/produccion/llenado', [ProduccionController::class, 'index'])->name('produccion.index');
         Route::post('/produccion/llenado/abastecer', [ProduccionController::class, 'abastecer'])->name('inventarios.abastecer');
+
+        // Fase 4 (P1-3): reporte y trazabilidad de lotes de producto terminado.
+        Route::get('/produccion/lotes-producto', [LoteProductoController::class, 'index'])->name('produccion.lotesProducto.index');
+        Route::get('/produccion/lotes-producto/{lote}', [LoteProductoController::class, 'show'])
+            ->whereNumber('lote')
+            ->name('produccion.lotesProducto.show');
 
         Route::get('/produccion/mermas', [MermaController::class, 'index'])->name('produccion.mermas');
         Route::post('/produccion/mermas', [MermaController::class, 'store'])->name('produccion.mermas.store');

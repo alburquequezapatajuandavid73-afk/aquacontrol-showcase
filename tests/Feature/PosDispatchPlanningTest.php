@@ -379,7 +379,7 @@ it('protege las reservas de reparto frente a ventas inmediatas y muestra la disp
 
     $this->withoutMiddleware()->actingAs($operador)->get(route('ventas.create'))
         ->assertOk()
-        ->assertSee("stock_fisico: parseInt('20')", false)
+        ->assertSee("stock_fisico: parseInt('20.000')", false)
         ->assertSee("stock_reservado: parseInt('18')", false)
         ->assertSee("stock_disponible: parseInt('2')", false)
         ->assertSee('Reservadas:');

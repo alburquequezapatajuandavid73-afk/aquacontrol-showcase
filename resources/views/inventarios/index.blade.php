@@ -1,5 +1,15 @@
 <x-app-layout>
     <div class="py-6"><div class="mx-auto max-w-7xl space-y-5 px-4 sm:px-6 lg:px-8">
+        @php($alertas = $alertas ?? [])
+        <div id="banner-notificaciones" class="hidden overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
+            <div class="flex items-center gap-2 border-b border-amber-100 bg-amber-50/80 px-4 py-2">
+                <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-100 text-[11px] text-amber-700"><i class="fas fa-triangle-exclamation"></i></span>
+                <p class="text-[11px] font-black uppercase tracking-[.14em] text-amber-800">Alertas de inventario</p>
+                <span id="alertas-total" class="rounded-full bg-amber-600 px-2 py-0.5 text-[10px] font-black leading-none text-white">0</span>
+                <span class="ml-auto hidden text-[10px] font-semibold text-amber-700 sm:block">Haz clic para revisar</span>
+            </div>
+            <div id="alertas-lista" class="grid gap-0.5 p-1.5 sm:grid-cols-2"></div>
+        </div>
         <header class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p class="text-xs font-bold uppercase tracking-widest text-cyan-600">Inventario de racks</p><h1 class="text-2xl font-black text-slate-900">Productos terminados</h1><p class="mt-1 text-sm text-slate-500">Existencias listas para venta y reparto, ordenadas por prioridad.</p></div><div class="flex flex-wrap gap-2"><a href="{{ route('produccion.recetas.index') }}" class="rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50">Gestionar catálogo</a><a href="{{ route('produccion.index') }}" class="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white">Registrar producción</a></div></header>
         <section class="grid gap-3 sm:grid-cols-3"><div class="rounded-2xl border border-slate-200 bg-white p-4"><p class="text-xs font-bold uppercase text-slate-400">Presentaciones</p><p class="mt-1 text-2xl font-black text-slate-900">{{ $resumen['productos'] }}</p></div><div class="rounded-2xl border border-cyan-200 bg-cyan-50 p-4"><p class="text-xs font-bold uppercase text-cyan-600">Unidades disponibles</p><p class="mt-1 text-2xl font-black text-cyan-800">{{ number_format($resumen['unidades']) }}</p></div><div class="rounded-2xl border {{ $resumen['criticos'] ? 'border-amber-200 bg-amber-50' : 'border-emerald-200 bg-emerald-50' }} p-4"><p class="text-xs font-bold uppercase {{ $resumen['criticos'] ? 'text-amber-600' : 'text-emerald-600' }}">Requieren atención</p><p class="mt-1 text-2xl font-black {{ $resumen['criticos'] ? 'text-amber-800' : 'text-emerald-800' }}">{{ $resumen['criticos'] }}</p></div></section>
 
@@ -23,3 +33,108 @@
         </section>
     </div></div>
 </x-app-layout>
+
+<script>
+    // Notificaciones en tiempo real de alertas de inventario (Bloque C):
+    // cada 60s refleja el endpoint /inventarios/alertas; si cambian, suena y
+    // pide permiso de Notificación.
+    const ALERTAS_URL = '{{ route('inventarios.alertas') }}';
+    const TONOS_ALERTA = {
+        lote_vencido: { punto: 'bg-rose-500', chip: 'bg-rose-50 text-rose-700', accion: 'Dar de baja' },
+        lote_por_vencer: { punto: 'bg-amber-500', chip: 'bg-amber-50 text-amber-700', accion: 'Revisar' },
+        producto_lote_vencido: { punto: 'bg-rose-500', chip: 'bg-rose-50 text-rose-700', accion: 'Revisar lote' },
+        producto_lote_por_vencer: { punto: 'bg-amber-500', chip: 'bg-amber-50 text-amber-700', accion: 'Revisar' },
+        sin_costo: { punto: 'bg-slate-400', chip: 'bg-slate-100 text-slate-600', accion: 'Completar' },
+        reserva_activa: { punto: 'bg-sky-500', chip: 'bg-sky-50 text-sky-700', accion: 'Ver pedido' },
+    };
+    let ultimoHueco = null;
+    const mensajesVistos = {};
+
+    function sonarBeep() {
+        try {
+            const ctx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.connect(gain).connect(ctx.destination);
+            osc.frequency.value = 880;
+            gain.gain.setValueAtTime(0.3, ctx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.2);
+            osc.start();
+            osc.stop(ctx.currentTime + 0.2);
+        } catch (e) { /* sin audio disponible */ }
+    }
+
+    async function refrescarAlertas() {
+        try {
+            const res = await fetch(ALERTAS_URL, { credentials: 'same-origin' });
+            const data = await res.json();
+            const items = data.items || [];
+            const hueco = items.map(a => a.tipo + ':' + a.mensaje).join('|');
+            if (hueco === ultimoHueco) {
+                return;
+            }
+            ultimoHueco = hueco;
+            const nuevas = items.filter(a => !(a.tipo + ':' + a.mensaje in mensajesVistos));
+            items.forEach(a => { mensajesVistos[a.tipo + ':' + a.mensaje] = true; });
+
+            const banner = document.getElementById('banner-notificaciones');
+            const lista = document.getElementById('alertas-lista');
+            const total = document.getElementById('alertas-total');
+            if (banner && lista) {
+                if (items.length === 0) {
+                    banner.classList.add('hidden');
+                } else {
+                    banner.classList.remove('hidden');
+                    if (total) {
+                        total.textContent = String(items.length);
+                    }
+                    lista.textContent = '';
+                    items.forEach(alerta => {
+                        const tono = TONOS_ALERTA[alerta.tipo] || TONOS_ALERTA.sin_costo;
+
+                        const enlace = document.createElement('a');
+                        enlace.href = alerta.accion_url || alerta.url;
+                        enlace.className = 'group flex min-w-0 items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50';
+                        enlace.title = alerta.mensaje;
+
+                        const punto = document.createElement('span');
+                        punto.className = `h-2 w-2 shrink-0 rounded-full ${tono.punto}`;
+
+                        const texto = document.createElement('span');
+                        texto.className = 'min-w-0 flex-1 truncate';
+                        texto.textContent = alerta.mensaje;
+
+                        const accion = document.createElement('span');
+                        accion.className = `shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wide ${tono.chip}`;
+                        accion.textContent = tono.accion;
+
+                        enlace.append(punto, texto, accion);
+                        lista.append(enlace);
+                    });
+                }
+            }
+
+            if (nuevas.length > 0) {
+                sonarBeep();
+                if ('Notification' in window) {
+                    Notification.requestPermission().then(perm => {
+                        if (perm === 'granted') {
+                            const notif = new Notification('Alertas de inventario', {
+                                body: nuevas[0].mensaje,
+                                tag: 'inventario-alerta',
+                            });
+                            notif.onclick = () => window.focus();
+                        }
+                    });
+                }
+            }
+        } catch (e) {
+            console.warn('refrescarAlertas', e);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        refrescarAlertas();
+        setInterval(refrescarAlertas, 60000);
+    });
+</script>

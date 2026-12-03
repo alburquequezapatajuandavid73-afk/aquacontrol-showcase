@@ -24,10 +24,10 @@ use App\Services\CobranzaService;
 use App\Services\DeliveryService;
 use App\Services\EnvaseService;
 use App\Services\IdempotenciaOperacionService;
-use App\Services\InventarioService;
 use App\Services\LoteInventarioService;
 use App\Services\PedidoService;
 use App\Services\PrecioService;
+use App\Services\ProductoLoteService;
 use App\Services\SedeOperativaService;
 use App\Services\StockDisponibleService;
 use App\Services\VentaInmediataService;
@@ -52,7 +52,6 @@ class VentaController extends Controller
 {
     public function __construct(
         private readonly PrecioService $precioService,
-        private readonly InventarioService $inventarioService,
         private readonly CobranzaService $cobranzaService,
         private readonly LoteInventarioService $loteInventarioService,
         private readonly CierreCajaService $cierreCajaService,
@@ -65,6 +64,7 @@ class VentaController extends Controller
         private readonly AccesoComercialService $accesoComercial,
         private readonly ClienteActivationService $activacionClientes,
         private readonly VentaInmediataService $ventasInmediatas,
+        private readonly ProductoLoteService $productoLotes,
     ) {}
 
     /**
@@ -878,7 +878,15 @@ class VentaController extends Controller
                 throw new RuntimeException('La venta ya fue anulada.');
             }
             foreach ($venta->detalles as $detalle) {
-                $this->inventarioService->registrarIngreso($detalle->producto, (float) $detalle->cantidad, "Anulación venta #{$venta->id}");
+                $this->productoLotes->reintegrar(
+                    $detalle->producto,
+                    (float) $detalle->cantidad,
+                    $detalle->lote_producto_id,
+                    "Anulación venta #{$venta->id}",
+                    (int) $request->user()->getKey(),
+                    'VENTA',
+                    (int) $venta->id,
+                );
             }
             $envasesPorTipo = $venta->detalles->groupBy(fn ($detalle) => (int) ($detalle->producto?->tipo_envase_id ?: 0))
                 ->map(fn ($detalles) => (int) $detalles->sum(fn ($detalle): float => (float) $detalle->cantidad * ($detalle->producto?->cantidadEnvasesPorUnidad() ?? 0)))

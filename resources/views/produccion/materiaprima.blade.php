@@ -39,6 +39,23 @@
 
             @if(isset($errors) && $errors->any())<div class="rounded-2xl border border-rose-200 bg-rose-50 p-4 text-sm font-bold text-rose-800">{{ $errors->first() }}</div>@endif
 
+            @if(isset($insumosConLotesVencidos) && $insumosConLotesVencidos->isNotEmpty())
+                <section data-testid="aviso-lotes-vencidos" class="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3">
+                    <div class="flex flex-wrap items-start gap-x-3 gap-y-2">
+                        <span class="mt-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-1 text-[10px] font-black uppercase tracking-wide text-rose-700"><i class="fas fa-triangle-exclamation"></i> Vencidos</span>
+                        <div class="min-w-0 flex-1">
+                            <p class="text-[11px] font-semibold text-rose-700/80">No pueden consumirse en producción.</p>
+                            <div class="mt-1 space-y-0.5">
+                                @foreach($insumosConLotesVencidos as $insumoVencido)
+                                    <p class="text-xs font-bold leading-5 text-rose-800">{{ $insumoVencido->nombre_insumo }}: {{ rtrim(rtrim(number_format((float) $insumoVencido->saldo_vencido, 3, '.', ','), '0'), '.') }} {{ $insumoVencido->unidad_medida }} vencidos pendientes de baja · <a href="{{ route('inventarios.lotes', ['inventario' => $insumoVencido, 'estado' => 'VENCIDO']) }}" class="underline decoration-rose-300 underline-offset-2">dar de baja</a>@if((int) $insumoVencido->lotes_disponibles_count === 0) <span class="ml-1 inline-flex rounded-full bg-rose-100 px-2 py-0.5 text-[10px] font-black uppercase tracking-wide text-rose-700">sin lotes vigentes</span>@endif</p>
+                                @endforeach
+                            </div>
+                        </div>
+                        <a href="{{ route('compras.create') }}" class="inline-flex shrink-0 items-center justify-center rounded-lg bg-rose-600 px-3 py-1.5 text-[11px] font-black text-white transition hover:bg-rose-500">Registrar compra</a>
+                    </div>
+                </section>
+            @endif
+
             @can('ajustar inventario')
                 @if($aperturasPendientes->isNotEmpty())
                     <section data-testid="aviso-saldo-inicial" class="flex flex-col gap-4 rounded-2xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">

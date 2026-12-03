@@ -192,11 +192,14 @@ final class RepartidorController extends Controller
                 Rule::requiredIf(fn (): bool => $request->input('tipo') === IncidenciaReparto::OTRA),
             ],
         ]);
+        $tipo = (string) $data['tipo'];
         $incidencia = $this->delivery->registrarIncidencia($pedido, (int) $request->user()->getKey(), $data);
 
         return response()->json([
             'success' => true,
-            'message' => 'Incidencia registrada. El pedido quedó pendiente de reprogramación.',
+            'message' => IncidenciaReparto::debeReprogramar($tipo)
+                ? 'Incidencia registrada. El pedido quedó pendiente de reprogramación.'
+                : 'Incidencia registrada. El pedido quedó en la bandeja de incidencias y no se reprograma automáticamente.',
             'data' => $incidencia->load('merma'),
         ], 201);
     }

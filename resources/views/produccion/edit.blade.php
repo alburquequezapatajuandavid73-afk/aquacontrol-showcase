@@ -88,7 +88,7 @@
 
                         <div>
                             <label class="block text-[11px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Actualizar Imagen (Opcional)</label>
-                            <input type="file" name="imagen" accept="image/jpeg,image/png,image/jpg,image/webp" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                            <input type="file" name="imagen" accept="image/jpeg,image/png,image/jpg,image/webp" class="w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-black file:bg-sky-50 file:text-sky-700 hover:file:bg-sky-100 cursor-pointer">
                             
                             @if($producto->imagen)
                                 <div class="flex items-center gap-2 mt-2">
@@ -99,29 +99,38 @@
                         </div>
                     </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-blue-50/40 p-4 rounded-2xl border border-blue-100/60">
-                        <div>
-                            <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Unidad de Medida</label>
-                            <select name="unidad_medida" class="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-bold text-slate-800">
-                                <option value="Unidades" {{ $producto->unidad_medida == 'Unidades' ? 'selected' : '' }}>Unidades (Und)</option>
-                                <option value="Litros" {{ $producto->unidad_medida == 'Litros' ? 'selected' : '' }}>Litros (L)</option>
-                            </select>
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Alerta Stock Mínimo</label>
-                            <input type="number" name="stock_minimo" value="{{ old('stock_minimo', $producto->stock_minimo) }}" required class="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-bold text-slate-900">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Capacidad / stock máximo</label>
-                            <input type="number" name="stock_maximo" min="1" value="{{ old('stock_maximo', $producto->stock_maximo) }}" class="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-bold text-slate-900">
-                        </div>
-                        <div>
-                            <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Stock Actual Planta</label>
-                            <input type="number" name="stock" value="{{ floatval(old('stock', $producto->stock ?? 0)) }}" readonly
-                                class="w-full bg-slate-100 border border-slate-200 rounded-lg p-2 text-xs font-bold text-slate-500 cursor-not-allowed">
-                            <p class="text-[9px] text-slate-400 mt-1">Para alterar este stock, usa el módulo de Llenado de Bidones.</p>
-                        </div>
-                    </div>
+                    <div class="grid grid-cols-1 gap-3 bg-slate-100/60 p-4 rounded-2xl border border-slate-200">
+    <div>
+        <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Unidad de Medida</label>
+        <select name="unidad_medida" class="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-bold text-slate-800">
+            <option value="Unidades" {{ $producto->unidad_medida == 'Unidades' ? 'selected' : '' }}>Unidades (Und)</option>
+            <option value="Litros" {{ $producto->unidad_medida == 'Litros' ? 'selected' : '' }}>Litros (L)</option>
+        </select>
+    </div>
+    <div>
+        <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Alerta Stock Mínimo</label>
+        <input type="number" name="stock_minimo" value="{{ old('stock_minimo', $producto->stock_minimo) }}" required class="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-bold text-slate-900">
+    </div>
+    <div>
+        <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Capacidad / stock máximo</label>
+        <input type="number" name="stock_maximo" min="1" value="{{ old('stock_maximo', $producto->stock_maximo) }}" class="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-bold text-slate-900">
+    </div>
+    <div>
+        <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Stock Actual Planta</label>
+        <input type="number" name="stock" value="{{ floatval(old('stock', $producto->stock ?? 0)) }}" readonly
+            class="w-full bg-slate-100 border border-slate-200 rounded-lg p-2 text-xs font-bold text-slate-500 cursor-not-allowed">
+        <p class="text-[9px] text-slate-400 mt-1">Para alterar este stock, usa el módulo de Llenado de Bidones.</p>
+    </div>
+    <div>
+        <label class="block text-[10px] font-black text-slate-500 uppercase tracking-wider mb-1">Vida útil (días)</label>
+        <input type="number" name="vida_util_dias" min="1" max="3650" step="1" inputmode="numeric"
+            value="{{ old('vida_util_dias', $producto->vida_util_dias) }}" placeholder="Sin vencimiento"
+            onkeydown="if (['.', ',', 'e', 'E', '+', '-'].includes(event.key)) event.preventDefault()"
+            oninput="this.value = this.value.replace(/[^0-9]/g, '')"
+            class="w-full bg-white border border-slate-200 rounded-lg p-2 text-xs font-bold text-slate-900">
+        <p class="text-[9px] text-slate-400 mt-1">Vacío = no vence. Se aplica a nuevos lotes.</p>
+    </div>
+</div>
 
                     <div>
                         <label class="block text-[11px] font-black text-slate-500 uppercase tracking-wider mb-1.5">Descripción (Opcional)</label>

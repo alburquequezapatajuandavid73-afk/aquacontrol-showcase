@@ -11,8 +11,8 @@ final class StockInsuficienteException extends RuntimeException
     public function __construct(
         public readonly int $productoId,
         public readonly string $productoNombre,
-        public readonly int $disponible,
-        public readonly int $reservado,
+        public readonly float $disponible,
+        public readonly float $reservado,
     ) {
         parent::__construct(
             "Stock disponible insuficiente para '{$productoNombre}'. "

@@ -88,22 +88,22 @@ final class CompletarPedidoAction
                 DetalleVenta::create([
                     'venta_id' => $venta->id, 'producto_id' => $detalle->producto_id, 'cantidad' => $detalle->cantidad,
                     'precio' => $detalle->precio, 'subtotal' => $detalle->subtotal,
+                    'lote_producto_id' => $detalle->lote_producto_id,
                 ]);
             }
 
-            // La salida a ruta congela la cantidad calculada desde la receta. Así
-            // una edición posterior de la receta no altera un despacho en curso.
-            $salidasPorTipo = MovimientoEnvase::query()
-                ->where('pedido_id', $pedido->id)
-                ->where('tipo_movimiento', 'SALIDA_RUTA')
-                ->selectRaw('tipo_envase_id, SUM(cantidad) as cantidad')
-                ->groupBy('tipo_envase_id')->get();
-            if ($salidasPorTipo->isEmpty()) {
-                $salidasPorTipo = $pedido->detalles
-                    ->groupBy(fn ($detalle) => (int) ($detalle->producto?->tipo_envase_id ?: $this->envases->tipoPredeterminado()->id))
-                    ->map(fn ($detalles, $tipoId) => (object) ['tipo_envase_id' => $tipoId, 'cantidad' => (int) $detalles->sum(fn ($detalle): float => (float) $detalle->cantidad * ($detalle->producto?->cantidadEnvasesPorUnidad() ?? 0))])
-                    ->values()->filter(fn ($item) => $item->cantidad > 0);
-            }
+            // La entrega de envases se deriva del detalle vigente del pedido.
+            // Sumar todas las SALIDA_RUTA duplicaba envases cuando hubo reprogramaciones.
+            $salidasPorTipo = $pedido->detalles
+                ->groupBy(fn ($detalle) => (int) ($detalle->producto?->tipo_envase_id ?: $this->envases->tipoPredeterminado()->id))
+                ->map(fn ($detalles, $tipoId) => (object) [
+                    'tipo_envase_id' => (int) $tipoId,
+                    'cantidad' => (int) $detalles->sum(
+                        fn ($detalle): float => (float) $detalle->cantidad * ($detalle->producto?->cantidadEnvasesPorUnidad() ?? 0)
+                    ),
+                ])
+                ->filter(fn ($item) => $item->cantidad > 0)
+                ->values();
             $cliente = Cliente::query()->lockForUpdate()->findOrFail($pedido->cliente_id);
             foreach ($salidasPorTipo as $salida) {
                 $tipoEnvaseId = (int) ($salida->tipo_envase_id ?: $this->envases->tipoPredeterminado()->id);

@@ -9,8 +9,8 @@ use App\Models\MovimientoEnvase;
 use App\Models\Produccion;
 use App\Models\Producto;
 use App\Services\EnvaseService;
-use App\Services\InventarioService;
 use App\Services\LoteInventarioService;
+use App\Services\ProductoLoteService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -20,8 +20,8 @@ class MermaController extends Controller
 {
     public function __construct(
         private readonly LoteInventarioService $lotes,
-        private readonly InventarioService $inventario,
         private readonly EnvaseService $envases,
+        private readonly ProductoLoteService $productoLotes,
     ) {}
 
     /**
@@ -76,6 +76,7 @@ class MermaController extends Controller
             DB::transaction(function () use ($request) {
                 $insumo = null;
                 $producto = null;
+                $loteProductoId = null;
                 if ($request->tipo_elemento === 'INSUMO') {
                     $insumo = Inventario::query()->lockForUpdate()->findOrFail($request->inventario_id);
                     $resultado = $this->lotes->consumir($insumo, (float) $request->cantidad, "Merma: {$request->motivo}", $request->produccion_id ? Produccion::findOrFail($request->produccion_id) : null, (int) auth()->id(), 'MERMA');
@@ -85,8 +86,17 @@ class MermaController extends Controller
                     if (floor((float) $request->cantidad) !== (float) $request->cantidad) {
                         throw ValidationException::withMessages(['cantidad' => 'Los productos terminados se registran en unidades completas.']);
                     }
-                    $movimiento = $this->inventario->registrarEgreso($producto, (float) $request->cantidad, "Merma: {$request->motivo}", null, null, (int) auth()->id(), 'MERMA', 'MERMA_PRODUCTO', $producto->id);
-                    $costoTotal = (float) ($movimiento->precio_total ?? 0);
+                    $resultado = $this->productoLotes->consumir(
+                        $producto,
+                        (float) $request->cantidad,
+                        "Merma: {$request->motivo}",
+                        (int) auth()->id(),
+                        'MERMA_PRODUCTO',
+                        (int) $producto->id,
+                        'MERMA',
+                    );
+                    $costoTotal = (float) $resultado['costo_total'];
+                    $loteProductoId = $resultado['lote_producto_id'];
                 }
                 $costoUnitario = (float) $request->cantidad > 0
                     ? $costoTotal / (float) $request->cantidad
@@ -102,6 +112,7 @@ class MermaController extends Controller
                     'observaciones' => $request->observaciones,
                     'produccion_id' => $request->produccion_id,
                     'lote_codigo' => $request->produccion_id ? Produccion::find($request->produccion_id)?->lote_codigo : null,
+                    'lote_producto_id' => $loteProductoId,
                     'costo_unitario' => $costoUnitario,
                     'costo_total' => $costoTotal,
                 ]);

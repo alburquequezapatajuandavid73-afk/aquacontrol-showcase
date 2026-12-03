@@ -46,7 +46,7 @@
         {{-- ENCABEZADO ESTRATÉGICO DE ALTÍSIMO NIVEL --}}
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-6 bg-white p-8 rounded-[2.5rem] border border-slate-100 shadow-xl shadow-slate-100/40">
             <div class="space-y-1">
-                <div class="inline-flex items-center space-x-2 bg-blue-50 text-blue-700 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider">
+                <div class="inline-flex items-center space-x-2 border border-cyan-500/40 bg-cyan-950/70 text-cyan-200 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider">
                     <span class="w-1.5 h-1.5 bg-blue-500 rounded-full animate-pulse"></span>
                     <span>Módulo de Distribución Activo</span>
                 </div>

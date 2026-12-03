@@ -288,6 +288,11 @@ final class CompraService
         }
 
         foreach ($compra->detalles as $indice => $detalle) {
+            if ($detalle->inventario?->requiere_vencimiento && ! $detalle->fecha_vencimiento) {
+                throw ValidationException::withMessages([
+                    'compra' => "El lote de {$detalle->inventario->nombre_insumo} requiere fecha de vencimiento para poder recibirse.",
+                ]);
+            }
             if ($detalle->fecha_vencimiento?->lt(today())) {
                 throw ValidationException::withMessages([
                     'compra' => "El lote de {$detalle->inventario->nombre_insumo} venció antes de su recepción.",

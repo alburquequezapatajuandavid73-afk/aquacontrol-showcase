@@ -13,7 +13,8 @@ class DetalleVenta extends Model
         'precio',
         'subtotal',
         'venta_id',
-        'producto_id'
+        'producto_id',
+        'lote_producto_id',
     ];
 
     // Relación inversa con la venta principal

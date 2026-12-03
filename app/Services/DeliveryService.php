@@ -42,8 +42,8 @@ final class DeliveryService
     private ?array $ultimaAsignacion = null;
 
     public function __construct(
-        private readonly InventarioService $inventario,
         private readonly LoteInventarioService $lotes,
+        private readonly ProductoLoteService $productoLotes,
         private readonly CompletarPedidoAction $completarPedido,
         private readonly TrackingOutboxService $tracking,
         private readonly MermaRepartoService $mermas,
@@ -330,14 +330,15 @@ final class DeliveryService
                     ? (int) $linea->cantidad
                     : max(0, (int) $linea->cantidad - $afectadas);
                 if ($retornadas > 0) {
-                    $this->inventario->registrarIngreso(
+                    $this->productoLotes->reintegrar(
                         $linea->producto,
                         $retornadas,
+                        $linea->lote_producto_id,
                         "Retorno por incidencia - Pedido #{$entrega->pedido->codigo_comprobante}",
-                        userId: $actorId,
-                        categoria: 'ENTREGA',
-                        referenciaTipo: 'INCIDENCIA_REPARTO',
-                        referenciaId: $incidencia->id,
+                        $actorId,
+                        'INCIDENCIA_REPARTO',
+                        (int) $incidencia->id,
+                        (float) $linea->costo_unitario_snapshot,
                     );
                 }
 
@@ -387,18 +388,35 @@ final class DeliveryService
                 }
             }
 
+            $reprogramar = IncidenciaReparto::debeReprogramar($tipo);
+            $estadoPedido = $reprogramar
+                ? self::REPROGRAMACION_PENDIENTE
+                : self::CON_INCIDENCIA;
+
             $entrega->update(['estado' => 'CON_INCIDENCIA', 'hora_entrega' => now()]);
-            $entrega->pedido->reservasStock()->update([
-                'estado' => ReservaStockPedido::RESERVADA,
-                'consumida_at' => null,
-                'liberada_at' => null,
-            ]);
+            if ($reprogramar) {
+                // El pedido sigue vivo: las unidades devueltas quedan reservadas
+                // para el reintento y las dañadas deben reponerse.
+                $entrega->pedido->reservasStock()->update([
+                    'estado' => ReservaStockPedido::RESERVADA,
+                    'consumida_at' => null,
+                    'liberada_at' => null,
+                ]);
+            } else {
+                // El cliente rechazó el pedido: el stock volvió a planta y la
+                // reserva debe liberarse para no bloquear la venta a otros clientes.
+                $entrega->pedido->reservasStock()->update([
+                    'estado' => ReservaStockPedido::LIBERADA,
+                    'consumida_at' => null,
+                    'liberada_at' => now(),
+                ]);
+            }
             $entrega->pedido->update([
-                'estado_entrega' => self::REPROGRAMACION_PENDIENTE,
+                'estado_entrega' => $estadoPedido,
                 'stock_despachado_at' => null,
             ]);
             $mensajeCliente = $this->mensajeIncidenciaCliente($tipo, $cantidad, $detalle?->producto?->nombreProducto);
-            $this->tracking->registrar($entrega->pedido->refresh(), self::REPROGRAMACION_PENDIENTE, $mensajeCliente);
+            $this->tracking->registrar($entrega->pedido->refresh(), $estadoPedido, $mensajeCliente);
             $this->finalizarLoteSiCorresponde((int) $entrega->reparto_lote_id);
 
             Actividad::registrar(
@@ -514,12 +532,24 @@ final class DeliveryService
                 ]);
             }
 
-            $this->inventario->registrarEgreso(
+            // Snapshot del costo al despachar: las mermas de reparto se valoran
+            // con el costo del lote/insumo que salió, no con el promedio actual.
+            $snapshot = (float) ($detalle->producto?->costo_promedio ?? 0);
+            if ($snapshot > 0 && $detalle->costo_unitario_snapshot === null) {
+                $detalle->update(['costo_unitario_snapshot' => $snapshot]);
+            }
+
+            $consumo = $this->productoLotes->consumir(
                 $detalle->producto,
                 (float) $detalle->cantidad,
                 "Salida a Ruta - Pedido #{$pedido->codigo_comprobante}",
-                userId: $actorId,
+                $actorId,
+                'PEDIDO',
+                (int) $pedido->id,
             );
+            if ($consumo['lote_producto_id'] !== null) {
+                $detalle->update(['lote_producto_id' => $consumo['lote_producto_id']]);
+            }
 
             $reserva?->update([
                 'estado' => ReservaStockPedido::CONSUMIDA,
@@ -601,7 +631,7 @@ final class DeliveryService
             IncidenciaReparto::BIDON_ROTO => "Se reportó la rotura de {$cantidad} unidad(es) de {$producto}. Prepararemos la reposición del pedido completo sin costo adicional.",
             IncidenciaReparto::FUGA => "Se reportó una fuga en {$cantidad} unidad(es) de {$producto}. Prepararemos la reposición del pedido completo sin costo adicional.",
             IncidenciaReparto::CLIENTE_AUSENTE => 'No pudimos completar la entrega porque no encontramos al cliente. Coordinaremos un nuevo intento con el mismo pedido.',
-            IncidenciaReparto::CLIENTE_REFUSO => 'El cliente rechazó el pedido en la puerta. El pedido completo regresa a planta y coordinaremos una nueva entrega o su devolución.',
+            IncidenciaReparto::CLIENTE_REFUSO => 'El cliente rechazó el pedido; se devolvió el stock a planta y la planta revisará la incidencia. No se reprograma automáticamente.',
             IncidenciaReparto::OTRA => 'Se reportó una incidencia durante la entrega. El pedido será revisado y reprogramado sin costo adicional.',
             default => 'La entrega presentó una incidencia y será reprogramada sin costo adicional.',
         };

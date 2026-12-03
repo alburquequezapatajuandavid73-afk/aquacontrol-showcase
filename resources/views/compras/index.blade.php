@@ -36,8 +36,8 @@
                             </div>
                             <div class="w-full rounded-2xl bg-slate-50 p-4 xl:w-64">
                                 <div class="flex justify-between text-xs text-slate-500"><span>Total</span><strong class="text-base text-slate-900">S/ {{ number_format((float) $compra->total, 2) }}</strong></div>
-                                <p class="mt-2 text-[10px] font-semibold text-slate-500">Registró: {{ $compra->usuario?->name ?? 'Usuario no disponible' }}</p>
-                                @if($compra->recibidoPor)<p class="text-[10px] font-semibold text-slate-500">Recibió: {{ $compra->recibidoPor->name }}</p>@endif
+                                <p class="mt-2 text-[10px] font-semibold text-slate-500">Registró: {{ $compra->usuario?->usuario ?? 'Usuario no disponible' }}</p>
+                                @if($compra->recibidoPor)<p class="text-[10px] font-semibold text-slate-500">Recibió: {{ $compra->recibidoPor->usuario }}</p>@endif
                                 <div class="mt-4 grid gap-2">
                                     @if($compra->estado_compra === 'BORRADOR')
                                         <a href="{{ route('compras.edit', $compra) }}" class="btn-secondary justify-center text-xs">Editar</a>

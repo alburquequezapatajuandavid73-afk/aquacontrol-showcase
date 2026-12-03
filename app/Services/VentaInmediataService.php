@@ -31,11 +31,11 @@ final class VentaInmediataService
 {
     public function __construct(
         private readonly PrecioService $precios,
-        private readonly InventarioService $inventario,
         private readonly LoteInventarioService $lotes,
         private readonly CierreCajaService $cajas,
         private readonly EnvaseService $envases,
         private readonly StockDisponibleService $stockDisponible,
+        private readonly ProductoLoteService $productoLotes,
     ) {}
 
     /**
@@ -71,6 +71,7 @@ final class VentaInmediataService
             [$cliente, $esClienteExpress] = $this->resolverCliente($datos, $actor);
             $total = 0.0;
             $detalles = [];
+            $consumosProducto = [];
 
             $productos = collect($datos['productos'])
                 ->filter(fn (array $producto): bool => (int) ($producto['cantidad'] ?? 0) > 0)
@@ -87,11 +88,12 @@ final class VentaInmediataService
                     ->bloquearYValidar($productoId, $cantidad)
                     ->load('insumos');
 
-                $this->inventario->registrarEgreso(
-                    $producto,
-                    $cantidad,
-                    'Venta en mostrador pendiente de comprobante',
-                );
+                // El stock se descuenta después de crear la venta para poder
+                // referenciar el asiento del Kardex con el id de la operación.
+                $consumosProducto[] = [
+                    'producto' => $producto,
+                    'cantidad' => $cantidad,
+                ];
 
                 $envasesPorUnidad = $producto->cantidadEnvasesPorUnidad();
                 if ($envasesPorUnidad > 0) {
@@ -170,7 +172,22 @@ final class VentaInmediataService
                 'cierre_caja_id' => $caja->getKey(),
                 'comprobante_disponible_at' => $esCredito ? null : $fecha,
             ]);
-            $venta->detalles()->createMany($detalles);
+            $detallesVenta = $venta->detalles()->createMany($detalles);
+
+            foreach ($consumosProducto as $indice => $consumo) {
+                $resultado = $this->productoLotes->consumir(
+                    $consumo['producto'],
+                    (float) $consumo['cantidad'],
+                    "Venta en mostrador {$serie}-{$correlativo}",
+                    (int) $actor->getKey(),
+                    'VENTA',
+                    (int) $venta->id,
+                );
+                $detalleVenta = $detallesVenta->get($indice);
+                if ($detalleVenta && $resultado['lote_producto_id'] !== null) {
+                    $detalleVenta->update(['lote_producto_id' => $resultado['lote_producto_id']]);
+                }
+            }
 
             if ($esCredito) {
                 DeudaCliente::create([

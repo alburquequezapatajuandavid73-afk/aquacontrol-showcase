@@ -32,18 +32,21 @@ final class HistorialInventario extends Model
         'responsable_nombre',
         'referencia_tipo',
         'referencia_id',
+        'lote_producto_id',
         'secuencia',
         'hash_anterior',
         'hash_integridad',
+        'hash_version',
     ];
 
     protected $casts = [
-        'cantidad' => 'decimal:2',
-        'precio_unitario' => 'decimal:2',
-        'precio_total' => 'decimal:2',
-        'stock_anterior' => 'decimal:2',
-        'stock_posterior' => 'decimal:2',
+        'cantidad' => 'decimal:3',
+        'precio_unitario' => 'decimal:4',
+        'precio_total' => 'decimal:4',
+        'stock_anterior' => 'decimal:3',
+        'stock_posterior' => 'decimal:3',
         'secuencia' => 'integer',
+        'hash_version' => 'integer',
     ];
 
     protected static function booted(): void

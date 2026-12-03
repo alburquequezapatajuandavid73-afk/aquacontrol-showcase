@@ -215,7 +215,7 @@
         {{-- Header con acciones --}}
         <div class="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
             <div>
-                <h1 class="text-2xl font-bold text-gray-800">Gesti�n de Clientes</h1>
+                <h1 class="text-2xl font-bold text-gray-800">Gestión de Clientes</h1>
                 <p class="text-gray-500 mt-1">Administra los clientes del sistema</p>
             </div>
             <button @click="abrirModalNuevo()"
@@ -299,10 +299,10 @@
                                 @endif
                                 @if($item->direccionPredeterminada)
                                 <div class="mt-1 max-w-xs truncate text-xs font-semibold text-slate-500" title="{{ $item->direccionPredeterminada->direccion }}">
-                                    {{ $item->direccionPredeterminada->alias }} � {{ $item->direccionPredeterminada->direccion }}
+                                    {{ $item->direccionPredeterminada->alias }} / {{ $item->direccionPredeterminada->direccion }}
                                 </div>
                                 <div class="mt-1 flex flex-wrap gap-1">
-                                    <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[9px] font-black text-sky-700">{{ $item->direcciones_activas_count }} DIRECCI�N(ES)</span>
+                                    <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[9px] font-black text-sky-700">{{ $item->direcciones_activas_count }} DIRECCIÓN(ES)</span>
                                     @if($item->direcciones_sin_clasificar_count > 0)
                                     <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-black text-amber-700">{{ $item->direcciones_sin_clasificar_count }} POR CLASIFICAR</span>
                                     @else
@@ -310,7 +310,7 @@
                                     @endif
                                 </div>
                                 @else
-                                <div class="mt-1 text-xs font-bold text-amber-600">Sin direcci�n reutilizable</div>
+                                <div class="mt-1 text-xs font-bold text-amber-600">Sin direcciÓn reutilizable</div>
                                 @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">

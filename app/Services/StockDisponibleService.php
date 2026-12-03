@@ -25,14 +25,14 @@ final class StockDisponibleService
             ->sum('cantidad');
     }
 
-    public function disponible(Producto $producto): int
+    public function disponible(Producto $producto): float
     {
-        return $this->calcular((int) $producto->stock, $this->reservadoActivo((int) $producto->getKey()));
+        return $this->calcular((float) $producto->stock, $this->reservadoActivo((int) $producto->getKey()));
     }
 
-    public function calcular(int $stockFisico, int $stockReservado): int
+    public function calcular(float $stockFisico, float $stockReservado): float
     {
-        return max(0, $stockFisico - $stockReservado);
+        return max(0.0, $stockFisico - $stockReservado);
     }
 
     /**
@@ -47,7 +47,7 @@ final class StockDisponibleService
             ->findOrFail($productoId);
 
         $reservado = $this->reservadoActivo($productoId);
-        $disponible = $this->calcular((int) $producto->stock, $reservado);
+        $disponible = $this->calcular((float) $producto->stock, $reservado);
 
         if ($cantidad > $disponible) {
             throw new StockInsuficienteException(
@@ -81,7 +81,7 @@ final class StockDisponibleService
         return $productos->each(function (Producto $producto) use ($reservas): void {
             $reservado = (int) ($reservas[$producto->getKey()] ?? 0);
             $producto->setAttribute('stock_reservado', $reservado);
-            $producto->setAttribute('stock_disponible', $this->calcular((int) $producto->stock, $reservado));
+            $producto->setAttribute('stock_disponible', $this->calcular((float) $producto->stock, $reservado));
         });
     }
 }

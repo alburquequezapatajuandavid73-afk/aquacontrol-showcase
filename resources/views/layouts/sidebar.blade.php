@@ -97,6 +97,7 @@
                 @can('modulo produccion')
                 <x-sidebar-link :href="route('produccion.recetas.index')" :active="request()->routeIs('produccion.recetas.*') || request()->routeIs('produccion.categorias.*')" icon="tag">Catálogo de productos</x-sidebar-link>
                     <x-sidebar-link :href="route('produccion.index')" :active="request()->routeIs('produccion.index')" icon="flask">Producción</x-sidebar-link>
+                    <x-sidebar-link :href="route('produccion.lotesProducto.index')" :active="request()->routeIs('produccion.lotesProducto.*')" icon="box">Lotes de producto</x-sidebar-link>
                     <x-sidebar-link :href="route('produccion.mermas')" :active="request()->routeIs('produccion.mermas*')" icon="flask">Incidencias y mermas</x-sidebar-link>
                 @endcan
             </div>

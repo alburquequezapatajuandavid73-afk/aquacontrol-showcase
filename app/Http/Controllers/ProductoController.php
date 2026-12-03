@@ -108,6 +108,7 @@ class ProductoController extends Controller
             'modalidad_envase' => $request->input('modalidad_envase', 'SIN_ENVASE'),
         ]);
         $this->normalizarCantidadEnvases($request);
+        $this->normalizarVidaUtil($request);
 
         $request->validate([
             'nombreProducto' => 'required|string|max:255',
@@ -115,7 +116,8 @@ class ProductoController extends Controller
             'unidad_medida' => 'required|string',
             'stock_minimo' => 'required|integer|min:0',
             'stock_maximo' => 'nullable|integer|gt:stock_minimo',
-            'stock' => 'required|integer|min:0',
+            'vida_util_dias' => 'nullable|integer|min:1|max:3650',
+            'stock' => 'required|numeric|min:0',
             'categoria_id' => 'required|exists:categorias,id',
             'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048', // 👈 Validación de imagen
             'descripcion' => 'nullable|string',
@@ -140,6 +142,7 @@ class ProductoController extends Controller
                 'unidad_medida' => $request->input('unidad_medida'),
                 'stock_minimo' => $request->input('stock_minimo'),
                 'stock_maximo' => $request->input('stock_maximo'),
+                'vida_util_dias' => $request->filled('vida_util_dias') ? (int) $request->input('vida_util_dias') : null,
                 'stock' => 0,
                 'incluye_envase' => $request->input('modalidad_envase') !== 'SIN_ENVASE',
                 'categoria_id' => $request->input('categoria_id'),
@@ -177,7 +180,7 @@ class ProductoController extends Controller
                     'Stock de apertura de producto terminado',
                     'APERTURA-PROD-'.$producto->id,
                     userId: (int) $request->user()->getKey(),
-                    categoria: 'AJUSTE',
+                    categoria: 'APERTURA',
                     referenciaTipo: 'APERTURA',
                     referenciaId: $producto->id,
                 );
@@ -209,6 +212,7 @@ class ProductoController extends Controller
             'modalidad_envase' => $request->input('modalidad_envase', $producto->modalidad_envase ?: 'SIN_ENVASE'),
         ]);
         $this->normalizarCantidadEnvases($request);
+        $this->normalizarVidaUtil($request);
 
         $request->validate([
             'nombreProducto' => 'required|string|max:255',
@@ -216,6 +220,7 @@ class ProductoController extends Controller
             'unidad_medida' => 'required|string',
             'stock_minimo' => 'required|integer|min:0',
             'stock_maximo' => 'nullable|integer|gt:stock_minimo',
+            'vida_util_dias' => 'nullable|integer|min:1|max:3650',
             'categoria_id' => 'required|exists:categorias,id',
             'descripcion' => 'nullable|string',
             'imagen' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048', // Validación de imagen
@@ -231,6 +236,7 @@ class ProductoController extends Controller
             'unidad_medida',
             'stock_minimo',
             'stock_maximo',
+            'vida_util_dias',
             'categoria_id',
             'descripcion',
             'tipo_envase_id',
@@ -238,6 +244,7 @@ class ProductoController extends Controller
             'cantidad_envases',
         ]);
         $datosAActualizar['incluye_envase'] = $request->input('modalidad_envase') !== 'SIN_ENVASE';
+        $datosAActualizar['vida_util_dias'] = $request->filled('vida_util_dias') ? (int) $request->input('vida_util_dias') : null;
         if (! $datosAActualizar['incluye_envase']) {
             $datosAActualizar['tipo_envase_id'] = null;
             $datosAActualizar['cantidad_envases'] = 0;
@@ -285,6 +292,19 @@ class ProductoController extends Controller
         );
 
         return redirect()->route('produccion.recetas.index')->with('success', '¡Producto y receta actualizados con éxito!');
+    }
+
+    /**
+     * Un valor vacío significa "producto sin vencimiento" (NULL). Cualquier
+     * otro valor se mantiene tal cual para que la regla "integer" lo valide.
+     */
+    private function normalizarVidaUtil(Request $request): void
+    {
+        $valor = trim((string) $request->input('vida_util_dias', ''));
+
+        $request->merge([
+            'vida_util_dias' => $valor === '' ? null : $valor,
+        ]);
     }
 
     /**

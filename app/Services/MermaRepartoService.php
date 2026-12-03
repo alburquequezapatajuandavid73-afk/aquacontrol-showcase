@@ -15,9 +15,17 @@ final class MermaRepartoService
     public function registrar(IncidenciaReparto $incidencia, PedidoDetalle $detalle, int $cantidad, int $actorId): Merma
     {
         $producto = $detalle->producto;
-        $costoUnitario = (float) $producto->insumos->sum(
-            fn ($insumo): float => (float) $insumo->pivot->cantidad_consumida * (float) $insumo->precio_unitario,
-        );
+        $costoUnitario = (float) ($detalle->costo_unitario_snapshot ?? 0);
+        if ($costoUnitario <= 0) {
+            // Descentralizar: sin snapshot, el costo promedio actual es el que se valora.
+            $costoUnitario = (float) ($producto->costo_promedio ?? 0);
+        }
+        if ($costoUnitario <= 0) {
+            // Productos heredados sin costo: se usa la receta como último recurso.
+            $costoUnitario = (float) $producto->insumos->sum(
+                fn ($insumo): float => (float) $insumo->pivot->cantidad_consumida * (float) $insumo->precio_unitario,
+            );
+        }
         $motivo = match ($incidencia->tipo) {
             IncidenciaReparto::BIDON_ROTO => 'Bidón roto durante el reparto',
             IncidenciaReparto::FUGA => 'Fuga durante el reparto',
@@ -36,6 +44,7 @@ final class MermaRepartoService
             'etapa_proceso' => 'Reparto en campo',
             'observaciones' => $incidencia->observacion,
             'lote_codigo' => 'RUTA-'.$incidencia->delivery_id,
+            'lote_producto_id' => $detalle->lote_producto_id,
             'costo_unitario' => $costoUnitario,
             'costo_total' => round($cantidad * $costoUnitario, 2),
         ]);

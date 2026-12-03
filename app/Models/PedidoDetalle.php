@@ -16,7 +16,14 @@ class PedidoDetalle extends Model
         'producto_id',
         'cantidad',
         'precio',
-        'subtotal'
+        'subtotal',
+        'costo_unitario_snapshot',
+        'lote_producto_id',
+    ];
+
+    protected $casts = [
+        'cantidad' => 'decimal:3',
+        'costo_unitario_snapshot' => 'decimal:4',
     ];
 
     // Relación inversa con Pedido

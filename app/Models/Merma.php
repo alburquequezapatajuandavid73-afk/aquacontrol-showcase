@@ -26,6 +26,7 @@ class Merma extends Model
         'lote_codigo',
         'costo_unitario',
         'costo_total',
+        'lote_producto_id',
     ];
 
     // Relación con el usuario que registra

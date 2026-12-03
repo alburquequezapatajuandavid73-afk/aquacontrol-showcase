@@ -45,7 +45,7 @@ function pedidoReservadoParaCancelar(string $estado = DeliveryService::PENDIENTE
 it('cancela un pedido pendiente de forma auditable y libera su reserva sin tocar el stock físico', function (): void {
     [$pedido, $producto, $reserva, $actor] = pedidoReservadoParaCancelar();
     $disponibilidad = app(StockDisponibleService::class);
-    expect($disponibilidad->disponible($producto))->toBe(8);
+    expect($disponibilidad->disponible($producto))->toBe(8.0);
 
     app(PedidoService::class)->cancelar(
         $pedido,
@@ -56,10 +56,10 @@ it('cancela un pedido pendiente de forma auditable y libera su reserva sin tocar
     expect($pedido->refresh()->estado_entrega)->toBe(DeliveryService::CANCELADO)
         ->and($pedido->cancelado_at)->not->toBeNull()
         ->and($pedido->motivo_cancelacion)->toBe('Dirección no válida confirmada con el cliente')
-        ->and($producto->refresh()->stock)->toBe(12)
+        ->and((float) $producto->refresh()->stock)->toBe(12.0)
         ->and($reserva->refresh()->estado)->toBe(ReservaStockPedido::LIBERADA)
         ->and($reserva->liberada_at)->not->toBeNull()
-        ->and($disponibilidad->disponible($producto))->toBe(12);
+        ->and($disponibilidad->disponible($producto))->toBe(12.0);
 
     $evento = TrackingEvento::query()->where('pedido_id', $pedido->id)->latest('id')->firstOrFail();
     expect($evento->estado)->toBe('CANCELADO')
@@ -77,7 +77,7 @@ it('rechaza cancelar desde planificación un pedido que ya no está pendiente', 
 
     expect($pedido->refresh()->estado_entrega)->toBe(DeliveryService::ASIGNADO)
         ->and($reserva->refresh()->estado)->toBe(ReservaStockPedido::RESERVADA)
-        ->and(app(StockDisponibleService::class)->disponible($producto))->toBe(8);
+        ->and(app(StockDisponibleService::class)->disponible($producto))->toBe(8.0);
 });
 
 it('presenta una cancelación interna con motivo obligatorio en la bandeja pendiente', function (): void {

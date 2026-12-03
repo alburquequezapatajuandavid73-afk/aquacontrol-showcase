@@ -249,6 +249,7 @@ final class PedidoController extends Controller
             DeliveryService::EN_RUTA,
             DeliveryService::ENTREGADO,
             DeliveryService::REPROGRAMACION_PENDIENTE,
+            DeliveryService::CON_INCIDENCIA,
         ];
 
         $pedidosPorEstado = [];
@@ -261,7 +262,7 @@ final class PedidoController extends Controller
         }
 
         $atencionQuery = (clone $base)
-            ->whereIn('estado_entrega', [DeliveryService::PENDIENTE, DeliveryService::REPROGRAMACION_PENDIENTE])
+            ->whereIn('estado_entrega', [DeliveryService::PENDIENTE, DeliveryService::REPROGRAMACION_PENDIENTE, DeliveryService::CON_INCIDENCIA])
             ->where(function ($query): void {
                 $query->whereNull('sede_id')
                     ->orWhereNull('zona_reparto_id')

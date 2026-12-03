@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\PerteneceAEmpresa;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Produccion extends Model
@@ -13,6 +14,11 @@ class Produccion extends Model
 
     // Laravel por defecto buscará la tabla "produccions". Forzamos "producciones" en español:
     protected $table = 'producciones';
+
+    protected $casts = [
+        'cantidad_programada' => 'decimal:3',
+        'cantidad_producida' => 'decimal:3',
+    ];
 
     protected $fillable = [
         'lote_codigo',
@@ -28,6 +34,7 @@ class Produccion extends Model
         'operador_id',
         'costo_merma',
         'costo_total',
+        'lote_producto_id',
     ];
 
     /**
@@ -59,5 +66,16 @@ class Produccion extends Model
     public function consumosLotes(): HasMany
     {
         return $this->hasMany(ConsumoLote::class);
+    }
+
+    /** Lote de producto terminado generado por esta corrida (Fase 1, P1-3). */
+    public function loteProducto(): BelongsTo
+    {
+        return $this->belongsTo(LoteProducto::class, 'lote_producto_id');
+    }
+
+    public function lotesProducto(): HasMany
+    {
+        return $this->hasMany(LoteProducto::class, 'produccion_id');
     }
 }

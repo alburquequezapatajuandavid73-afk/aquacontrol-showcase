@@ -79,6 +79,25 @@ final class EnvaseService
         ]);
     }
 
+    /**
+     * Fondo unificado de envares retornables (Bloque C, P2): suma los inventarios
+     * físicos de control del tipo envase en planta. Junto con ClienteEnvase
+     * forma el total conservado para alcance de corrientes.
+     */
+    public function conservacionTotal(): array
+    {
+        $planta = Inventario::query()
+            ->where('naturaleza', 'CONTROL_ENVASE')
+            ->where('controla_stock', true)
+            ->get()
+            ->sum(fn (Inventario $inventario): float => (float) $inventario->stock_actual);
+
+        return [
+            'planta' => (float) $planta,
+            'clientes' => (float) ClienteEnvase::query()->sum('cantidad'),
+        ];
+    }
+
     public function ajustarCustodiaCliente(Cliente $cliente, int $tipoEnvaseId, int $variacion): ClienteEnvase
     {
         return DB::transaction(function () use ($cliente, $tipoEnvaseId, $variacion): ClienteEnvase {

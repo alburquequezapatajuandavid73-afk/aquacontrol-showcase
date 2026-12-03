@@ -7,10 +7,13 @@ use App\Models\Cliente;
 use App\Models\ConfiguracionPrecio;
 use App\Models\Delivery;
 use App\Models\DeudaCliente;
+use App\Models\DetalleVenta;
 use App\Models\Empresa;
 use App\Models\Inventario;
+use App\Models\LoteProducto;
 use App\Models\MedioPagoEmpresa;
 use App\Models\Pedido;
+use App\Models\Produccion;
 use App\Models\Producto;
 use App\Models\Proveedor;
 use App\Models\RepartoLote;
@@ -153,6 +156,11 @@ it('ejecuta compra producción pedido móvil entrega y kardex sin confiar en pre
     app(DeliveryService::class)->iniciarLote($loteReparto->id, $usuario->id);
     expect((int) $producto->refresh()->stock)->toBe(75);
     expect((float) $envasesPlanta->refresh()->stock_actual)->toBe(95.0);
+    $loteProducto = LoteProducto::query()
+        ->where('produccion_id', Produccion::query()->where('producto_id', $producto->id)->value('id'))
+        ->firstOrFail();
+    expect($pedido->detalles()->first()->lote_producto_id)->toBe($loteProducto->id)
+        ->and((float) $loteProducto->refresh()->saldo_actual)->toBe(75.0);
     $this->assertDatabaseHas('historial_inventarios', ['tipo_entidad' => 'producto', 'tipo_movimiento' => 'egreso', 'stock_anterior' => 80, 'stock_posterior' => 75]);
     $this->assertDatabaseHas('movimientos_envases', ['pedido_id' => $pedido->id, 'tipo_movimiento' => 'SALIDA_RUTA', 'cantidad' => 5]);
     $this->assertDatabaseHas('tracking_eventos', [
@@ -165,6 +173,9 @@ it('ejecuta compra producción pedido móvil entrega y kardex sin confiar en pre
         'envases_recogidos_vacio' => 0, 'monto_cobrado' => 60,
     ]);
     $this->assertDatabaseHas('ventas', ['pedido_id' => $pedido->id, 'total' => 60, 'cierre_caja_id' => $cajaDelivery->id]);
+    $ventaDelivery = Venta::query()->where('pedido_id', $pedido->id)->firstOrFail();
+    expect(DetalleVenta::query()->where('venta_id', $ventaDelivery->id)->value('lote_producto_id'))
+        ->toBe($loteProducto->id);
     $this->assertDatabaseHas('deliveries', ['pedido_id' => $pedido->id, 'estado' => 'ENTREGADO']);
     $this->assertDatabaseHas('tracking_eventos', [
         'pedido_id' => $pedido->id,

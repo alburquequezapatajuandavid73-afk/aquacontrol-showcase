@@ -12,6 +12,7 @@ use App\Models\Cliente;
 use App\Models\DetalleProduccion;
 use App\Models\Inventario;
 use App\Models\LoteInventario;
+use App\Models\LoteProducto;
 use App\Models\Merma;
 use App\Models\Produccion;
 use App\Models\Producto;
@@ -26,6 +27,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use RuntimeException;
 
 final class ProduccionController extends Controller
 {
@@ -81,12 +83,19 @@ final class ProduccionController extends Controller
                     ->where(fn ($filtro) => $filtro->whereNull('fecha_vencimiento')->orWhereDate('fecha_vencimiento', '>=', today())),
                 'lotes as lotes_vencidos_count' => fn ($query) => $query->where('saldo_actual', '>', 0)->whereDate('fecha_vencimiento', '<', today()),
             ])
+            ->withSum([
+                'lotes as saldo_vencido' => fn ($query) => $query->where('saldo_actual', '>', 0)->whereDate('fecha_vencimiento', '<', today()),
+            ], 'saldo_actual')
             ->orderBy('id')
             ->get();
 
         $alertasStock = $insumos->filter(
             fn (Inventario $insumo): bool => (float) $insumo->stock_actual <= (float) $insumo->stock_minimo_alerta,
         )->count();
+        // Fase 0 vencimientos: insumos con saldo vencido que ya no puede consumirse.
+        $insumosConLotesVencidos = $insumos
+            ->filter(fn (Inventario $insumo): bool => (int) ($insumo->lotes_vencidos_count ?? 0) > 0)
+            ->values();
         $totalEnvasesClientes = Cliente::sum('envases_en_poder') ?? 0;
         // Este fondo representa todos los envases físicamente dentro de la planta,
         // sin distinguir vacíos/llenos. Producción no cambia la custodia; una venta
@@ -112,6 +121,7 @@ final class ProduccionController extends Controller
             'categoriasGestion',
             'tiposEnvase',
             'aperturasEnvase',
+            'insumosConLotesVencidos',
         ));
     }
 
@@ -143,6 +153,34 @@ final class ProduccionController extends Controller
             'saldoLotes' => (float) LoteInventario::where('inventario_id', $insumo->id)->where('saldo_actual', '>', 0)->sum('saldo_actual'),
             'vencidos' => LoteInventario::where('inventario_id', $insumo->id)->where('saldo_actual', '>', 0)->whereDate('fecha_vencimiento', '<', today())->count(),
         ]);
+    }
+
+    /**
+     * Baja manual de un lote vencido: descuenta stock, registra merma y Kardex.
+     */
+    public function darDeBajaLote(Request $request, int $inventario, int $lote)
+    {
+        $data = $request->validate(['motivo' => ['nullable', 'string', 'max:255']]);
+
+        $insumo = Inventario::query()->findOrFail($inventario);
+        $loteModel = LoteInventario::query()
+            ->where('inventario_id', $insumo->id)
+            ->findOrFail($lote);
+
+        try {
+            $resultado = $this->loteInventarioService->darDeBajaVencido(
+                $loteModel,
+                (int) $request->user()->getKey(),
+                $data['motivo'] ?? null,
+            );
+        } catch (RuntimeException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with(
+            'success',
+            "Lote {$loteModel->codigo_lote}: {$resultado['cantidad']} {$insumo->unidad_medida} dados de baja. Stock y Kardex actualizados.",
+        );
     }
 
     public function index()
@@ -245,11 +283,47 @@ final class ProduccionController extends Controller
                     }
                     $costoTotal = $costoProduccion + $costoMerma;
                     $produccion->update(['costo_merma' => round($costoMerma, 2), 'costo_total' => round($costoTotal, 2)]);
-                    $this->inventarioService->registrarIngreso($producto, $cantidad, 'Producción / Abastecimiento de Racks', $lote, $cantidad > 0 ? $costoTotal / $cantidad : 0);
+
+                    // Fase D-lite: la vida útil se configura en el producto. Si
+                    // está definida, cada lote nace con su fecha de vencimiento
+                    // calculada desde el día de producción; si no, queda NULL.
+                    $fechaProduccion = today();
+                    $vidaUtilDias = (int) ($producto->vida_util_dias ?? 0);
+                    $fechaVencimiento = $vidaUtilDias > 0
+                        ? $fechaProduccion->copy()->addDays($vidaUtilDias)
+                        : null;
+
+                    $costoUnitarioLote = $cantidad > 0 ? round($costoTotal / $cantidad, 4) : 0.0;
+                    $loteProducto = LoteProducto::create([
+                        'producto_id' => $producto->id,
+                        'produccion_id' => $produccion->id,
+                        'codigo_lote' => "{$lote}-P{$producto->id}-{$produccion->id}",
+                        'origen' => LoteProducto::ORIGEN_PRODUCCION,
+                        'fecha_produccion' => $fechaProduccion,
+                        'fecha_vencimiento' => $fechaVencimiento,
+                        'cantidad_inicial' => $cantidad,
+                        'saldo_actual' => $cantidad,
+                        'costo_unitario' => $costoUnitarioLote,
+                        'estado' => LoteProducto::ESTADO_DISPONIBLE,
+                    ]);
+                    $produccion->update(['lote_producto_id' => $loteProducto->id]);
+
+                    $this->inventarioService->registrarIngreso(
+                        $producto,
+                        $cantidad,
+                        'Producción / Abastecimiento de Racks',
+                        $loteProducto->codigo_lote,
+                        $costoUnitarioLote,
+                        Auth::id(),
+                        'ENTREGA',
+                        'PRODUCCION',
+                        $produccion->id,
+                        $loteProducto->id,
+                    );
                     $procesadas++;
                 }
                 if ($procesadas === 0) {
-                    throw new \RuntimeException('Ingrese al menos una cantidad de producción mayor a cero.');
+                    throw new RuntimeException('Ingrese al menos una cantidad de producción mayor a cero.');
                 }
                 Actividad::registrar('produccion', 'Producción completada', "Lote {$lote}: {$procesadas} orden(es)");
 
@@ -300,7 +374,7 @@ final class ProduccionController extends Controller
                     'APERTURA-'.$insumo->id.'-'.now()->format('YmdHis'),
                     (int) Auth::id(),
                     (float) $insumo->precio_unitario,
-                    'AJUSTE',
+                    'APERTURA',
                     'APERTURA',
                     $insumo->id,
                 );

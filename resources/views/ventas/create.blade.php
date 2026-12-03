@@ -466,21 +466,22 @@
                     </div>
 
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Etapas del punto de venta">
-                        @foreach([['01','Operación'],['02','Cliente y destino'],['03','Productos'],['04','Confirmación']] as [$numero, $etapa])
-                            <button type="button" @click="irAPasoAnterior({{ $loop->iteration }})"
-                                :disabled="{{ $loop->iteration }} > pasoActual"
-                                class="rounded-xl border px-3 py-2 text-left transition disabled:cursor-not-allowed"
-                                :class="pasoActual === {{ $loop->iteration }}
-                                    ? 'border-blue-500 bg-blue-50 ring-2 ring-blue-100'
-                                    : (pasoActual > {{ $loop->iteration }} ? 'border-emerald-200 bg-emerald-50' : 'border-slate-200 bg-slate-50 opacity-65')">
-                                <span class="block text-[9px] font-black uppercase tracking-widest"
-                                    :class="pasoActual > {{ $loop->iteration }} ? 'text-emerald-700' : 'text-blue-600'">
-                                    <span x-show="pasoActual > {{ $loop->iteration }}" x-cloak>✓</span> Paso {{ $numero }}
-                                </span>
-                                <span class="mt-0.5 block text-xs font-bold text-slate-700">{{ $etapa }}</span>
-                            </button>
-                        @endforeach
-                    </div>
+    @foreach([['01','Operación'],['02','Cliente y destino'],['03','Productos'],['04','Confirmación']] as [$numero, $etapa])
+        <button type="button" @click="irAPasoAnterior({{ $loop->iteration }})"
+            :disabled="{{ $loop->iteration }} > pasoActual"
+            class="rounded-xl border px-3 py-2 text-left transition disabled:cursor-not-allowed"
+            :class="pasoActual === {{ $loop->iteration }}
+                ? 'border-cyan-500 bg-cyan-50 ring-2 ring-cyan-500/30'
+                : (pasoActual > {{ $loop->iteration }} ? 'border-emerald-300 bg-emerald-50' : 'border-slate-200 bg-slate-50 opacity-65')">
+            <span class="block text-[9px] font-black uppercase tracking-widest"
+                :class="pasoActual > {{ $loop->iteration }} ? 'text-emerald-700' : (pasoActual === {{ $loop->iteration }} ? 'text-cyan-700' : 'text-slate-500')">
+                <span x-show="pasoActual > {{ $loop->iteration }}" x-cloak>✓</span> Paso {{ $numero }}
+            </span>
+            <span class="mt-0.5 block text-xs font-bold"
+                :class="pasoActual === {{ $loop->iteration }} ? 'text-slate-900' : (pasoActual > {{ $loop->iteration }} ? 'text-slate-700' : 'text-slate-500')">{{ $etapa }}</span>
+        </button>
+    @endforeach
+</div>
 
                     {{-- PASO 1: TIPO DE OPERACIÓN --}}
                     <section x-show="pasoActual === 1" x-cloak x-transition class="space-y-3 rounded-2xl border border-sky-100 bg-gradient-to-br from-sky-50/80 to-white p-5">
@@ -707,35 +708,35 @@
                         </div>
 
                         <template x-for="(item, index) in carrito" :key="item.id">
-                            <div x-show="productoVisible(item)" x-transition class="bg-slate-50 p-4 rounded-2xl border transition-all duration-200 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
-                                :class="item.cantidad > item.stock_disponible ? 'border-rose-200 bg-rose-50/30' : 'border-slate-100'">
+                            <div x-show="productoVisible(item)" x-transition class="rounded-2xl border bg-white p-4 transition-all duration-200 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+                                :class="item.cantidad > item.stock_disponible ? 'border-rose-200 bg-rose-50/30' : 'border-slate-200'">
 
                                 <div class="flex min-w-0 items-center gap-3">
                                     <template x-if="item.imagen"><img :src="item.imagen" :alt="item.nombre" class="h-14 w-14 shrink-0 rounded-xl border border-slate-200 bg-white object-cover"></template>
                                     <template x-if="!item.imagen"><div class="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-cyan-100 text-xl text-cyan-700">💧</div></template>
                                     <div class="min-w-0 space-y-1">
                                     <span class="block truncate text-sm font-black text-slate-800" x-text="item.nombre"></span>
-                                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-400" x-text="item.categoria"></span>
+                                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500" x-text="item.categoria"></span>
 
                                     <div class="flex flex-wrap items-center gap-2">
-                                        <span class="text-[11px] text-slate-500 font-bold bg-slate-200/60 px-2 py-0.5 rounded-md">
+                                        <span class="rounded-md border border-slate-200 bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
                                             Precio: S/ <span x-text="parseFloat(calcularFila(item)).toFixed(2)"></span>
                                         </span>
 
-                                        <span class="rounded-md bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600">Físico: <span x-text="item.stock_fisico"></span></span>
+                                        <span class="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-bold text-slate-600">Físico: <span x-text="item.stock_fisico"></span></span>
 
                                         <span class="text-[11px] font-bold px-2 py-0.5 rounded-md"
-                                            :class="item.stock_disponible > 0 ? 'bg-blue-50 text-blue-600' : 'bg-amber-50 text-amber-600'">
+                                            :class="item.stock_disponible > 0 ? 'border border-cyan-200 bg-cyan-50 text-cyan-700' : 'border border-amber-200 bg-amber-50 text-amber-700'">
                                             Disponibles: <span x-text="item.stock_disponible"></span> un.
                                         </span>
 
                                         <span x-show="item.stock_reservado > 0" x-cloak
-                                            class="rounded-md bg-purple-50 px-2 py-0.5 text-[11px] font-bold text-purple-700"
+                                            class="rounded-md border border-purple-200 bg-purple-50 px-2 py-0.5 text-[11px] font-bold text-purple-700"
                                             :title="`${item.stock_reservado} unidad(es) protegidas para pedidos pendientes`">
                                             Reservadas: <span x-text="item.stock_reservado"></span> un.
                                         </span>
 
-                                        <span class="text-[11px] text-slate-400 font-bold ml-1" x-show="item.cantidad > 0" x-cloak>
+                                        <span class="text-[11px] text-slate-600 font-bold ml-1" x-show="item.cantidad > 0" x-cloak>
                                             Subtotal: S/. <span x-text="(item.cantidad * parseFloat(calcularFila(item))).toFixed(2)"></span>
                                         </span>
                                     </div>
@@ -769,7 +770,7 @@
                                     {{-- Botón para resetear cantidad a 0 --}}
                                     <button type="button"
                                         @click="item.cantidad = 0"
-                                        class="p-2 text-slate-300 hover:text-rose-500 rounded-xl hover:bg-rose-50 transition-colors"
+                                        class="p-2 text-slate-500 hover:text-rose-500 rounded-xl hover:bg-rose-50 transition-colors"
                                         x-show="item.cantidad > 0"
                                         x-cloak
                                         title="Poner a cero">

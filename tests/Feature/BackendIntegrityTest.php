@@ -99,7 +99,7 @@ it('crea stock inicial de producto únicamente mediante kardex', function (): vo
     $this->assertDatabaseHas('historial_inventarios', [
         'tipo_entidad' => 'producto',
         'entidad_id' => $producto->id,
-        'categoria_movimiento' => 'AJUSTE',
+        'categoria_movimiento' => 'APERTURA',
         'stock_anterior' => 0,
         'stock_posterior' => 8,
         'user_id' => $usuario->id,

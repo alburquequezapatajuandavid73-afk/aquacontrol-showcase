@@ -37,6 +37,16 @@ final class IncidenciaReparto extends Model
         self::OTRA,
     ];
 
+    /** Tipos que no dejan el pedido en reprogramación automática. */
+    public const NO_REPROGRAMAR = [
+        self::CLIENTE_REFUSO,
+    ];
+
+    public static function debeReprogramar(string $tipo): bool
+    {
+        return ! in_array($tipo, self::NO_REPROGRAMAR, true);
+    }
+
     /** @return array<string, string> */
     public static function etiquetas(): array
     {
