@@ -34,11 +34,12 @@
     </div></div>
 </x-app-layout>
 
-<script>
+<script data-turbo-eval="false">
     // Notificaciones en tiempo real de alertas de inventario (Bloque C):
     // cada 60s refleja el endpoint /inventarios/alertas; si cambian, suena y
     // pide permiso de Notificación.
     const ALERTAS_URL = '{{ route('inventarios.alertas') }}';
+    const ALERTAS_INTERVAL_MS = 15000;
     const TONOS_ALERTA = {
         lote_vencido: { punto: 'bg-rose-500', chip: 'bg-rose-50 text-rose-700', accion: 'Dar de baja' },
         lote_por_vencer: { punto: 'bg-amber-500', chip: 'bg-amber-50 text-amber-700', accion: 'Revisar' },
@@ -53,17 +54,37 @@
 
     function sonarBeep() {
         try {
-            const ctx = new (window.AudioContext || window.webkitAudioContext)();
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.connect(gain).connect(ctx.destination);
-            osc.frequency.value = 880;
-            gain.gain.setValueAtTime(0.3, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.2);
-            osc.start();
-            osc.stop(ctx.currentTime + 0.2);
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            window.__alertaAudioCtx = window.__alertaAudioCtx || new AC();
+            const ctx = window.__alertaAudioCtx;
+            const play = () => {
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain).connect(ctx.destination);
+                osc.frequency.value = 880;
+                gain.gain.setValueAtTime(0.3, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.2);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.2);
+            };
+            if (ctx.state === 'suspended') {
+                ctx.resume().then(play).catch(() => {});
+            } else {
+                play();
+            }
         } catch (e) { /* sin audio disponible */ }
     }
+
+    // Navegadores exigen gesto para AudioContext/Notification.
+    function unlockAudio() {
+        try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (AC && !window.__alertaAudioCtx) window.__alertaAudioCtx = new AC();
+            if (window.__alertaAudioCtx && window.__alertaAudioCtx.state === 'suspended') window.__alertaAudioCtx.resume();
+        } catch (e) { /* noop */ }
+    }
+    ['click', 'keydown', 'touchstart', 'pointerdown'].forEach(ev => window.addEventListener(ev, unlockAudio, { passive: true }));
 
     async function refrescarAlertas() {
         try {
@@ -134,8 +155,16 @@
         }
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
+    // Turbo no re-dispara DOMContentLoaded al cambiar módulo; arranca en turbo:load.
+    function startAlertas() {
         refrescarAlertas();
-        setInterval(refrescarAlertas, 60000);
-    });
+        if (!window.__alertasInventarioInterval) {
+            window.__alertasInventarioInterval = setInterval(refrescarAlertas, ALERTAS_INTERVAL_MS);
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', startAlertas);
+    document.addEventListener('turbo:load', startAlertas);
+    document.addEventListener('turbo:render', () => { refrescarAlertas(); });
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refrescarAlertas(); });
 </script>
