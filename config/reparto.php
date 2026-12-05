@@ -1,6 +1,11 @@
 <?php
 
 return [
+    // Pedidos que se renderizan por página en las bandejas de planificación.
+    // La asignación sigue aceptando hasta 200; esta cifra solo limita el HTML
+    // inicial para que la pantalla responda rápido con muchas órdenes abiertas.
+    'pedidos_por_pagina' => (int) env('REPARTO_PEDIDOS_POR_PAGINA', 60),
+
     'verificacion' => [
         // Banda a cada lado del radio que se considera cercana al límite.
         'margen_limite_porcentaje' => (float) env('REPARTO_ZONE_BOUNDARY_MARGIN_PERCENT', 15),

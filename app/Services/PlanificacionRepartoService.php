@@ -60,23 +60,34 @@ final class PlanificacionRepartoService
 
     public function ordenar(Collection $pedidos, User $repartidor): Collection
     {
-        return $pedidos->sort(function (Pedido $primero, Pedido $segundo) use ($repartidor): int {
-            $comparacion = $this->peso($this->clasificar($primero, $repartidor))
-                <=> $this->peso($this->clasificar($segundo, $repartidor));
+        // Se clasifica una sola vez por pedido antes de ordenar. Antes se llamaba a
+        // `clasificar` en cada comparación del sort, repitiendo la búsqueda de zona
+        // O(n log n) veces sobre la colección de zonas del repartidor.
+        return $pedidos
+            ->map(fn (Pedido $pedido): array => [
+                'pedido' => $pedido,
+                'categoria' => $this->clasificar($pedido, $repartidor),
+            ])
+            ->sort(function (array $primero, array $segundo): int {
+                $comparacion = $this->peso($primero['categoria']) <=> $this->peso($segundo['categoria']);
 
-            if ($comparacion !== 0) {
-                return $comparacion;
-            }
+                if ($comparacion !== 0) {
+                    return $comparacion;
+                }
 
-            // Dentro de una misma categoría territorial, el pago verificado (medios
-            // digitales confirmados por administración o operaciones ya pagadas) se
-            // prioriza frente a los pedidos que siguen pendientes de revisión o de
-            // cobro físico, evitando que el llenado automático proponga primero lo que
-            // hoy debe pasar por verificación de comprobante.
-            $comparacion = $this->prioridadPago($primero) <=> $this->prioridadPago($segundo);
+                // Dentro de una misma categoría territorial, el pago verificado (medios
+                // digitales confirmados por administración o operaciones ya pagadas) se
+                // prioriza frente a los pedidos que siguen pendientes de revisión o de
+                // cobro físico, evitando que el llenado automático proponga primero lo que
+                // hoy debe pasar por verificación de comprobante.
+                $comparacion = $this->prioridadPago($primero['pedido']) <=> $this->prioridadPago($segundo['pedido']);
 
-            return $comparacion !== 0 ? $comparacion : ((int) $segundo->id <=> (int) $primero->id);
-        })->values();
+                return $comparacion !== 0
+                    ? $comparacion
+                    : ((int) $segundo['pedido']->id <=> (int) $primero['pedido']->id);
+            })
+            ->pluck('pedido')
+            ->values();
     }
 
     /**
@@ -144,11 +155,24 @@ final class PlanificacionRepartoService
         return $sugerencias;
     }
 
-    /** @return array{principal: int, apoyo: int, misma_sede: int, otra_sede: int, sin_clasificar: int, pago_pendiente: int, sugeridos: int, unidades_sugeridas: int, unidades_comprometidas: int, capacidad: int|null, cupo_restante: int|null} */
-    public function resumen(Collection $pedidos, User $repartidor, int $unidadesComprometidas = 0): array
-    {
-        $conteos = $pedidos->countBy(fn (Pedido $pedido): string => $this->clasificar($pedido, $repartidor));
-        $sugerencias = $this->sugerencias($this->ordenar($pedidos, $repartidor), $repartidor, $unidadesComprometidas);
+    /**
+     * El controlador ya calcula clasificaciones y sugerencias para la vista; se
+     * aceptan como parámetros opcionales para no repetir el mismo trabajo.
+     *
+     * @param  array<int, string>|null  $clasificaciones
+     * @param  array<int, array{id: int, unidades: int, categoria: string}>|null  $sugerencias
+     * @return array{principal: int, apoyo: int, misma_sede: int, otra_sede: int, sin_clasificar: int, pago_pendiente: int, sugeridos: int, unidades_sugeridas: int, unidades_comprometidas: int, capacidad: int|null, cupo_restante: int|null}
+     */
+    public function resumen(
+        Collection $pedidos,
+        User $repartidor,
+        int $unidadesComprometidas = 0,
+        ?array $clasificaciones = null,
+        ?array $sugerencias = null,
+    ): array {
+        $clasificaciones ??= $this->clasificaciones($pedidos, $repartidor);
+        $conteos = collect($clasificaciones)->countBy();
+        $sugerencias ??= $this->sugerencias($pedidos, $repartidor, $unidadesComprometidas);
         $capacidad = $repartidor->capacidad_vehiculo_unidades;
 
         return [

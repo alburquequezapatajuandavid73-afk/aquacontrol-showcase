@@ -76,18 +76,28 @@ final class TrackingOutboxService
             'estado_publicacion' => TrackingEvento::PENDIENTE,
         ]);
 
+        // Sin worker (`sync`), Firebase se ejecuta al finalizar la respuesta. Así
+        // el usuario no espera Firestore/FCM por cada pedido del lote. El evento
+        // queda en PENDIENTE hasta que el job lo tome: si el proceso se interrumpe,
+        // `tracking:publicar-pendientes` lo recupera.
+        $diferir = $this->diferirAlFinalizarRespuesta();
+
         if ((bool) config('firebase_tracking.enabled')) {
-            $evento->estado_publicacion = TrackingEvento::ENCOLADO;
-            PublicarTrackingPedido::dispatch($evento->getKey())
-                ->onQueue((string) config('firebase_tracking.queue', 'tracking'))
-                ->afterCommit();
+            $evento->estado_publicacion = $diferir
+                ? TrackingEvento::PENDIENTE
+                : TrackingEvento::ENCOLADO;
+            $despacho = PublicarTrackingPedido::dispatch($evento->getKey())
+                ->onQueue((string) config('firebase_tracking.queue', 'tracking'));
+            $diferir ? $despacho->afterResponse() : $despacho->afterCommit();
         }
 
         if ((bool) config('firebase_tracking.push_enabled')) {
-            $evento->push_estado = TrackingEvento::ENCOLADO;
-            NotificarEstadoPedido::dispatch($evento->getKey())
-                ->onQueue((string) config('firebase_tracking.push_queue', 'tracking'))
-                ->afterCommit();
+            $evento->push_estado = $diferir
+                ? TrackingEvento::PENDIENTE
+                : TrackingEvento::ENCOLADO;
+            $despacho = NotificarEstadoPedido::dispatch($evento->getKey())
+                ->onQueue((string) config('firebase_tracking.push_queue', 'tracking'));
+            $diferir ? $despacho->afterResponse() : $despacho->afterCommit();
         }
 
         if ($evento->isDirty()) {
@@ -95,6 +105,16 @@ final class TrackingOutboxService
         }
 
         return $evento;
+    }
+
+    /**
+     * Solo se difiere cuando no existe un worker real. En pruebas se conserva el
+     * despacho normal para que `Queue::fake()` y las aserciones sigan funcionando.
+     */
+    private function diferirAlFinalizarRespuesta(): bool
+    {
+        return (string) config('queue.default') === 'sync'
+            && ! app()->runningUnitTests();
     }
 
     /**

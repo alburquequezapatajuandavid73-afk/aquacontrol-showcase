@@ -126,11 +126,11 @@ final class PedidoController extends Controller
             $query->whereHas('delivery', fn($delivery) => $delivery->where('repartidor_id', $repartidorSeleccionado->id));
         }
 
-        // Una planificación enfocada necesita ver el conjunto operativo completo sin
-        // saltar entre páginas. Se mantiene un límite coherente con el máximo aceptado
-        // por asignarLote para no convertir la bandeja en una consulta sin cota.
+        // La planificación pagina el DOM, no la capacidad de asignación: `asignarLote`
+        // sigue aceptando hasta 200. Renderizar 200 tarjetas produce ~2 MB de HTML y
+        // bloquea el navegador; con 60 la bandeja mantiene contexto y responde rápido.
         $porPagina = in_array($estadoActual, [DeliveryService::PENDIENTE, DeliveryService::REPROGRAMACION_PENDIENTE], true)
-            ? 200
+            ? max(1, (int) config('reparto.pedidos_por_pagina', 60))
             : 25;
         $pedidos = $query->latest('pedidos.id')->paginate($porPagina)->withQueryString();
         $clasificacionesPedidos = [];
@@ -145,7 +145,13 @@ final class PedidoController extends Controller
             $clasificacionesPedidos = $this->planificacion->clasificaciones($ordenados, $repartidorSeleccionado);
             $compatiblesPlanificacion = $this->planificacion->compatibles($ordenados, $repartidorSeleccionado);
             $sugerencias = $this->planificacion->sugerencias($ordenados, $repartidorSeleccionado, $unidadesComprometidas);
-            $resumenPlanificacion = $this->planificacion->resumen($ordenados, $repartidorSeleccionado, $unidadesComprometidas);
+            $resumenPlanificacion = $this->planificacion->resumen(
+                $ordenados,
+                $repartidorSeleccionado,
+                $unidadesComprometidas,
+                $clasificacionesPedidos,
+                $sugerencias,
+            );
         }
         $conteosQuery = Pedido::query();
         if ($actor instanceof User) {
@@ -188,16 +194,14 @@ final class PedidoController extends Controller
             ->with(['sede', 'zonasReparto', 'lotePendiente.entregas.pedido.detalles', 'loteEnRuta'])
             ->withCount(['lotesReparto as carga_activa' => fn($q) => $q->whereIn('estado', ['asignado', 'en_ruta'])])
             ->orderBy('usuario')->get();
-        $repartidoresDisponiblesQuery = User::query()->disponiblesParaReparto();
-        if ($actor instanceof User) {
-            $repartidoresDisponiblesQuery = $this->sedesOperativas->aplicarAlcance($repartidoresDisponiblesQuery, $actor, 'sede_id');
-        }
-        $repartidoresDisponibles = $repartidoresDisponiblesQuery
-            ->with(['sede', 'zonasReparto', 'lotePendiente.entregas.pedido.detalles', 'loteEnRuta'])
-            ->orderBy('usuario')->get()
-            // "Disponible" ahora significa que puede recibir pedidos: no salió a
-            // ruta y todavía le queda cupo en su lote preparado (si ya tiene uno).
-            ->filter(fn (User $repartidor): bool => ($repartidor->cupoRestante() ?? 1) > 0)
+        // La lista de disponibles es un subconjunto de la lista ya cargada; se
+        // deriva en memoria para no repetir el mismo eager load y los cálculos
+        // de cupo por cada repartidor. "Disponible" = activo, sin ruta en curso
+        // y con cupo en su lote preparado (si ya tiene uno).
+        $repartidoresDisponibles = $repartidores
+            ->filter(fn (User $repartidor): bool => $repartidor->disponible_reparto
+                && ! $repartidor->estaEnRuta()
+                && ($repartidor->cupoRestante() ?? 1) > 0)
             ->values();
         $repartidoresLibres = $repartidoresDisponibles;
         $resumenOperativo = $this->resumenPendientes->obtener($sedeFiltro);

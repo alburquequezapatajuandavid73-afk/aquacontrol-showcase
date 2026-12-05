@@ -8,10 +8,25 @@
     <link rel="icon" href="{{ $empresaGlobal?->icono_marca ? asset('storage/' . $empresaGlobal->icono_marca) : asset('favicon.ico') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <x-apariencia-head />
-    <link
-    rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css"
->
+    {{-- Navegación percibida como instantánea en navegadores compatibles.
+         Solo precarga GET de la misma sesión; nunca formularios POST. --}}
+    <script type="speculationrules">
+    {
+        "prefetch": [{
+            "source": "document",
+            "where": {
+                "and": [
+                    { "href_matches": "/*" },
+                    { "not": { "href_matches": "/logout" } },
+                    { "not": { "href_matches": "/api/*" } },
+                    { "not": { "href_matches": "/storage/*" } },
+                    { "not": { "href_matches": "/produccion/lotes-producto/*/baja" } }
+                ]
+            },
+            "eagerness": "moderate"
+        }]
+    }
+    </script>
 </head>
 <body x-data="{ sidebarOpen: false }" class="font-sans antialiased">
     <div class="app-shell">

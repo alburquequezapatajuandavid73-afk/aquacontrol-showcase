@@ -896,7 +896,36 @@ cambiarOrigen(valor) {
 
                                     $destino = \App\Support\DestinoPedido::desde($pedido);
 
-                                    $pedidoDetalle = [...$pedido->toArray(), 'destino' => $destino];
+                                    // Solo los campos que consume el modal «Ver detalle».
+                                    // Serializar el pedido completo duplicaba relaciones y
+                                    // datos sensibles en cada tarjeta, inflando el HTML.
+                                    $pedidoDetalle = [
+                                        'id' => $pedido->id,
+                                        'codigo_comprobante' => $pedido->codigo_comprobante,
+                                        'direccion_alias' => $pedido->direccion_alias,
+                                        'direccion_envio' => $pedido->direccion_envio,
+                                        'referencia_entrega' => $pedido->referencia_entrega,
+                                        'nota_adicional' => $pedido->nota_adicional,
+                                        'latitud_entrega' => $pedido->latitud_entrega,
+                                        'longitud_entrega' => $pedido->longitud_entrega,
+                                        'pasarela_pago' => $pedido->pasarela_pago,
+                                        'metodo_pago' => $pedido->metodo_pago,
+                                        'total' => $pedido->total,
+                                        'nro_operacion' => $pedido->nro_operacion,
+                                        'cliente' => [
+                                            'nombre' => $pedido->cliente?->nombre,
+                                            'telefono' => $pedido->cliente?->telefono,
+                                        ],
+                                        'detalles' => $pedido->detalles->map(fn ($detalle): array => [
+                                            'id' => $detalle->id,
+                                            'cantidad' => $detalle->cantidad,
+                                            'precio' => $detalle->precio,
+                                            'subtotal' => $detalle->subtotal,
+                                            'producto' => [
+                                                'nombreProducto' => $detalle->producto?->nombreProducto,
+                                            ],
+                                        ])->all(),
+                                    ];
 
                                     $telefonoLlamar = $pedido->cliente?->telefonoParaLlamar();
 
