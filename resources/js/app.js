@@ -25,3 +25,30 @@ Alpine.start();
 // `data-turbo="false"` en un enlace/formulario fuerza recarga completa (opt-out
 // reversible). `@hotwired/turbo` no cambia reglas, métodos ni respuestas.
 Turbo.start();
+
+// `#sidebar` `data-turbo-permanent` no se re-renderiza; pero la "sombra"
+// activa (`aria-current` + clases + icono + punto) debe pasar al módulo
+// presionado. Sincronizamos SOLO los enlaces desde la respuesta del servidor
+// (que ya renderiza `request()->routeIs(...)` correctamente) sin recargar el
+// sidebar ni tocar lógica. Clave = `href` (route-generated, idéntico).
+function syncSidebarActive(newBody) {
+    const sidebar = document.querySelector('#sidebar');
+    const incomingSidebar = newBody && newBody.querySelector ? newBody.querySelector('#sidebar') : null;
+    if (!sidebar || !incomingSidebar) return;
+
+    const currentLinks = Array.from(sidebar.querySelectorAll('nav a[href]'));
+    const incomingByHref = new Map();
+    incomingSidebar.querySelectorAll('nav a[href]').forEach((a) => incomingByHref.set(a.getAttribute('href'), a));
+
+    currentLinks.forEach((a) => {
+        const inc = incomingByHref.get(a.getAttribute('href'));
+        if (!inc) return;
+        // Reemplazar el enlace por el renderizado por el servidor para esta ruta.
+        const replacement = inc.cloneNode(true);
+        a.replaceWith(replacement);
+    });
+}
+
+document.addEventListener('turbo:before-render', (event) => {
+    try { syncSidebarActive(event.detail && event.detail.newBody); } catch (_) { /* no bloquear navegación */ }
+});

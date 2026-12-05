@@ -8,6 +8,7 @@
     <link rel="icon" href="{{ $empresaGlobal?->icono_marca ? asset('storage/' . $empresaGlobal->icono_marca) : asset('favicon.ico') }}">
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <x-apariencia-head />
+    @stack('head')
     {{-- Navegación percibida como instantánea en navegadores compatibles.
          Solo precarga GET de la misma sesión; nunca formularios POST. --}}
     <script type="speculationrules">

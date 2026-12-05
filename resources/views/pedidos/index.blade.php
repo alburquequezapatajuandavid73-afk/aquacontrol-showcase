@@ -120,6 +120,11 @@ return $item;
 
 <x-app-layout>
 
+    @push('head')
+        {{-- pedidos.index contiene data-reparto-map (Leaflet): recarga completa para reinicializar el mapa. --}}
+        <meta name="turbo-visit-control" content="reload">
+    @endpush
+
     <x-slot name="header">
 
         <h2 class="text-xl font-semibold text-slate-800">Centro de reparto</h2>

@@ -78,7 +78,7 @@
                     <x-sidebar-link :href="route('clientes.index')" :active="request()->routeIs('clientes.*')" icon="users">Clientes</x-sidebar-link>
                 @endcan
                 @can('modulo delivery')
-                    <x-sidebar-link :href="route('pedidos.index')" :active="request()->routeIs('pedidos.*')" icon="truck">Reparto</x-sidebar-link>
+                    <x-sidebar-link :href="route('pedidos.index')" :active="request()->routeIs('pedidos.*')" icon="truck" data-turbo="false">Reparto</x-sidebar-link>
                 @endcan
             </div>
         @endcanany
