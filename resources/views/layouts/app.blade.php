@@ -39,6 +39,7 @@
         <div class="app-main">
             @include('layouts.navigation')
 
+            <turbo-frame id="main" class="block">
             <main id="contenido-principal" class="page-container">
                 <x-flash-messages />
 
@@ -58,6 +59,7 @@
 
                 {{ $slot }}
             </main>
+            </turbo-frame>
         </div>
     </div>
 </body>

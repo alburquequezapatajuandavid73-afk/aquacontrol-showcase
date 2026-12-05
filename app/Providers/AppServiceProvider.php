@@ -47,7 +47,12 @@ class AppServiceProvider extends ServiceProvider
 
         Password::defaults(fn () => Password::min(10)->letters()->mixedCase()->numbers());
 
-        View::composer('layouts.*', function ($view): void {
+        // Fase 0 agilidad: calcular el layout UNA vez por petición.
+        // Antes `layouts.*` re-ejecutaba este cómputo también en
+        // `layouts.sidebar`/`layouts.navigation`/`layouts.guest`, duplicando
+        // consultas sin alterar la salida. El `@include` propaga las variables.
+        // No se cachea con TTL el saldo para no ocultar alertas reales.
+        View::composer('layouts.app', function ($view): void {
             $usuario = auth()->user();
             $esPlataforma = $usuario instanceof User && $usuario->tieneAlcanceGlobal();
             // Modo plataforma: el soporte está en su panel. Las pantallas de plataforma siempre se

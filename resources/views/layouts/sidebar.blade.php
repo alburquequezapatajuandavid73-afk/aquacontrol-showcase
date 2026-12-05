@@ -7,7 +7,8 @@
         ? $plataformaSidebar->nombre
         : ($empresaGlobal?->nombre_comercial ?: ($empresaGlobal?->razon_social ?: 'AquaControl'));
 @endphp
-<aside :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
+<aside id="sidebar" data-turbo-permanent
+    :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
     class="fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-menu text-white shadow-2xl transition-transform duration-200 lg:translate-x-0 lg:shadow-none">
     <div class="flex h-20 shrink-0 items-center justify-between border-b border-white/10 px-5">
         <a href="{{ $enModoPlataforma ? route('plataforma.dashboard') : route('dashboard') }}" class="flex items-center gap-3" aria-label="Ir al panel principal">
