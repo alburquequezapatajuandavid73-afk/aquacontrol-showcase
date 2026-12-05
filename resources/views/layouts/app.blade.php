@@ -51,8 +51,8 @@
                             <svg class="mt-0.5 h-5 w-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>
                             <div><span class="font-semibold">Stock crítico:</span> {{ $alertasStockCritico->map(fn($item) => $item->nombre_insumo ?? $item->nombreProducto)->join(', ') }}</div>
                         </div>
-                        @can('modulo inventario')
-                            <a href="{{ route('inventarios.index') }}" class="shrink-0 font-semibold underline decoration-amber-400 underline-offset-4">Revisar</a>
+                        @can('modulo compras')
+                            <a href="{{ route('produccion.materiaprima') }}" class="shrink-0 font-semibold underline decoration-amber-400 underline-offset-4">Revisar</a>
                         @endcan
                     </div>
                     <br>
@@ -64,4 +64,5 @@
         </div>
     </div>
 </body>
+@stack('scripts')
 </html>

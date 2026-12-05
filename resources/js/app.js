@@ -26,6 +26,23 @@ Alpine.start();
 // reversible). `@hotwired/turbo` no cambia reglas, métodos ni respuestas.
 Turbo.start();
 
+// Ciclo de vida unificado: MPA inicial + Turbo `turbo:load`/`turbo:render`.
+// Re-inicializa widgets/notificaciones en `app:page-ready` sin recargar.
+function appPageReady(source) {
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+            try { document.dispatchEvent(new CustomEvent('app:page-ready', { detail: { source } })); } catch (_) { /* noop */ }
+        });
+    } else {
+        try { document.dispatchEvent(new CustomEvent('app:page-ready', { detail: { source } })); } catch (_) { /* noop */ }
+    }
+}
+document.addEventListener('DOMContentLoaded', () => appPageReady('DOMContentLoaded'));
+document.addEventListener('turbo:load', () => appPageReady('turbo:load'));
+document.addEventListener('turbo:render', () => appPageReady('turbo:render'));
+document.addEventListener('turbo:frame-load', () => appPageReady('turbo:frame-load'));
+
+
 // `#sidebar` `data-turbo-permanent` no se re-renderiza; pero la "sombra"
 // activa (`aria-current` + clases + icono + punto) debe pasar al módulo
 // presionado. Sincronizamos SOLO los enlaces desde la respuesta del servidor

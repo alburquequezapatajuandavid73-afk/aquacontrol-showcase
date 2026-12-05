@@ -109,9 +109,15 @@
     </div>
 </x-app-layout>
 
-<script>
-    document.addEventListener('DOMContentLoaded', () => cargarGraficoVentas(6));
+<script data-turbo-eval="false">
+    function startDashboardChart() { window.requestAnimationFrame(function(){ cargarGraficoVentas(6); }); }
+    document.addEventListener('DOMContentLoaded', startDashboardChart);
+    document.addEventListener('app:page-ready', startDashboardChart);
+    document.addEventListener('turbo:load', startDashboardChart);
+    document.addEventListener('turbo:render', startDashboardChart);
+    document.addEventListener('turbo:frame-load', startDashboardChart);
     function cargarGraficoVentas(periodo) {
+        window.cargarGraficoVentas = cargarGraficoVentas;
         const subtitulo = document.getElementById('subtitulo-periodo');
         const contenedor = document.getElementById('contenedor-barras');
         if (!contenedor) return;
