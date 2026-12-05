@@ -4,7 +4,7 @@
         <h3 class="mt-1 text-lg font-black text-slate-900" x-text="canalDespacho === 'planta' ? 'Cobro y despacho' : 'Condición de pago y planificación'"></h3>
         <p class="mt-1 text-xs font-semibold text-slate-500">Define el documento, su formato y el medio de pago antes de confirmar.</p>
     </div>
-    <div class="space-y-4 rounded-2xl border border-blue-100 bg-blue-50/50 p-5 lg:col-span-2">
+    <div class="surface space-y-4 p-5 lg:col-span-2">
         <div>
             <label for="metodo_pago_pos" class="block text-[10px] font-black uppercase tracking-wider text-blue-700">Método de pago</label>
             <p class="mt-1 text-xs font-semibold text-slate-500" x-text="canalDespacho === 'planta' ? 'Se registrará junto con el movimiento de caja.' : 'Quedará asociado al pedido hasta completar la entrega.'"></p>
