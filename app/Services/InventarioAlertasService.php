@@ -44,6 +44,7 @@ final class InventarioAlertasService
     private function alertasVencidos(): array
     {
         $lotes = LoteInventario::query()
+            ->whereHas('inventario', fn ($query) => $query->where('naturaleza', '!=', 'CONTROL_ENVASE'))
             ->where('saldo_actual', '>', 0)
             ->whereDate('fecha_vencimiento', '<', today())
             ->with('inventario')
@@ -60,6 +61,7 @@ final class InventarioAlertasService
         $diasAlerta = max(0, (int) config('inventario.dias_alerta_vencimiento', 7));
 
         $lotes = LoteInventario::query()
+            ->whereHas('inventario', fn ($query) => $query->where('naturaleza', '!=', 'CONTROL_ENVASE'))
             ->where('saldo_actual', '>', 0)
             ->where('estado', 'DISPONIBLE')
             ->whereNotNull('fecha_vencimiento')

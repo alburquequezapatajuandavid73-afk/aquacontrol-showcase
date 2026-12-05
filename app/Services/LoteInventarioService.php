@@ -10,6 +10,7 @@ use App\Models\HistorialInventario;
 use App\Models\Inventario;
 use App\Models\LoteInventario;
 use App\Models\Merma;
+use App\Models\MovimientoEnvase;
 use App\Models\Produccion;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -17,7 +18,10 @@ use RuntimeException;
 
 final class LoteInventarioService
 {
-    public function __construct(private readonly InventarioService $inventarioService) {}
+    public function __construct(
+        private readonly InventarioService $inventarioService,
+        private readonly EnvaseService $envases,
+    ) {}
 
     /**
      * Consume por FEFO y usa FIFO cuando el insumo no tiene vencimiento.
@@ -96,7 +100,7 @@ final class LoteInventarioService
                     $lote->codigo_lote,
                     (float) $lote->costo_unitario,
                     $actorId,
-                    strtoupper($tipo) === 'MERMA' ? 'MERMA' : 'SALIDA',
+                    str_starts_with(strtoupper($tipo), 'MERMA') ? 'MERMA' : 'SALIDA',
                     $produccion ? 'PRODUCCION' : strtoupper($tipo),
                     $produccion?->id,
                 );
@@ -138,6 +142,11 @@ final class LoteInventarioService
             if ($cantidad <= 0.0001) {
                 throw new RuntimeException('El lote ya no tiene saldo para dar de baja.');
             }
+            if ($inventario->naturaleza === 'CONTROL_ENVASE') {
+                throw new RuntimeException(
+                    'Los envases en planta no vencen: su lote representa custodia física. Corrige el saldo con una toma física o registra una merma por rotura; no uses la baja por vencimiento.',
+                );
+            }
             if ($lote->fecha_vencimiento === null || ! $lote->fecha_vencimiento->lt(today())) {
                 throw new RuntimeException('Solo se pueden dar de baja lotes vencidos con saldo.');
             }
@@ -175,7 +184,15 @@ final class LoteInventarioService
                 'lote_codigo' => $lote->codigo_lote,
                 'costo_unitario' => $costoUnitario,
                 'costo_total' => $costoTotal,
+                'referencia_tipo' => 'LOTE_INVENTARIO',
+                'referencia_id' => $lote->id,
             ]);
+
+            // Un envase nuevo existe en dos dimensiones: saldo asignable a
+            // recetas y custodia física en planta. Si se descarta el lote
+            // asignable, la misma unidad debe salir del fondo físico para que
+            // la tarjeta "Envases en planta" no quede inflada.
+            $this->bajaFisicaEnvaseNuevo($inventario, $lote, $cantidad, $concepto, $actorId);
 
             Actividad::registrar(
                 'stock',
@@ -186,6 +203,57 @@ final class LoteInventarioService
 
             return ['cantidad' => $cantidad, 'costo_total' => $costoTotal, 'merma_id' => (int) $merma->id];
         }, 3);
+    }
+
+    /**
+     * Acompaña la baja de un lote de envase nuevo con la salida del mismo
+     * número de unidades del fondo físico de su presentación.
+     */
+    private function bajaFisicaEnvaseNuevo(
+        Inventario $inventario,
+        LoteInventario $lote,
+        float $cantidad,
+        string $concepto,
+        int $actorId,
+    ): void {
+        if (! $this->esEnvaseNuevo($inventario)) {
+            return;
+        }
+
+        $tipoEnvaseId = $this->envases->tipoIdDeInsumo($inventario);
+        $fondoBase = $this->envases->inventarioPlanta($tipoEnvaseId);
+        $fondo = Inventario::query()->lockForUpdate()->findOrFail($fondoBase->id);
+
+        if ((float) $fondo->stock_actual + 0.0001 < $cantidad) {
+            throw new RuntimeException(
+                "El fondo físico de {$fondo->nombre_insumo} no tiene saldo suficiente para acompañar la baja del envase nuevo. Concilia el fondo antes de continuar.",
+            );
+        }
+
+        $this->consumir(
+            $fondo,
+            $cantidad,
+            "Baja física de envase nuevo por vencimiento: {$lote->codigo_lote}",
+            null,
+            $actorId,
+            'MERMA_ENVASE',
+        );
+
+        MovimientoEnvase::create([
+            'tipo_envase_id' => $tipoEnvaseId,
+            'user_id' => $actorId,
+            'tipo_movimiento' => 'BAJA_FISICA',
+            'cantidad' => (int) round($cantidad),
+            'origen' => 'PLANTA',
+            'destino' => 'BAJA',
+            'observacion' => "Baja de lote vencido {$lote->codigo_lote}: {$concepto}",
+        ]);
+    }
+
+    private function esEnvaseNuevo(Inventario $inventario): bool
+    {
+        return $inventario->naturaleza === 'ENVASE_NUEVO'
+            || in_array($inventario->slug, ['envase_nuevo_20l', 'envases_nuevos'], true);
     }
 
     public function registrarIngresoConLote(

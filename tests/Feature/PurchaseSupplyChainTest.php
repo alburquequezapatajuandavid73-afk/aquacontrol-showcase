@@ -77,6 +77,12 @@ it('guarda borradores sin stock y recepciona una sola vez con lotes costo promed
         ->and((float) Inventario::where('slug', 'envases_planta')->value('stock_actual'))->toBe(50.0);
     $this->assertDatabaseHas('lotes_inventario', ['codigo_lote' => 'ENV-2026', 'inventario_id' => $envasesNuevos->id, 'saldo_actual' => 50]);
     $this->assertDatabaseHas('lotes_inventario', ['codigo_lote' => 'TAP-2026', 'inventario_id' => $tapas->id, 'saldo_actual' => 100]);
+    $this->assertDatabaseHas('lotes_inventario', [
+        'codigo_lote' => 'FISICO-ENV-2026',
+        'inventario_id' => Inventario::where('slug', 'envases_planta')->value('id'),
+        'saldo_actual' => 50,
+        'fecha_vencimiento' => null,
+    ]);
     $this->assertDatabaseHas('movimientos_envases', ['compra_id' => $compra->id, 'tipo_movimiento' => 'COMPRA_NUEVO', 'cantidad' => 50]);
     $this->assertDatabaseHas('proveedor_inventario', ['proveedor_id' => $proveedor->id, 'inventario_id' => $tapas->id]);
     $this->assertDatabaseHas('historial_inventarios', ['entidad_id' => $tapas->id, 'lote_codigo' => 'TAP-2026', 'user_id' => $usuario->id]);

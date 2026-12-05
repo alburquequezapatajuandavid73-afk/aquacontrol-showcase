@@ -29,9 +29,12 @@ class MermaController extends Controller
      */
     public function index(Request $request)
     {
-        // 1. Obtenemos los insumos para poblar el select del formulario
+        // 1. Obtenemos los insumos para poblar el select del formulario.
+        // Incluimos los fondos CONTROL_ENVASE: una rotura física se registra
+        // como merma del envase en planta.
         $insumos = Inventario::query()->where('activo', true)->where('controla_stock', true)
-            ->where('naturaleza', '!=', 'CONTROL_ENVASE')->orderBy('nombre_insumo')->get();
+            ->orderByRaw("CASE WHEN naturaleza = 'CONTROL_ENVASE' THEN 1 ELSE 0 END")
+            ->orderBy('nombre_insumo')->get();
         $productos = Producto::query()->where('estado', true)->orderBy('nombreProducto')->get();
 
         // 2. Iniciamos la consulta de mermas con sus relaciones
@@ -77,10 +80,14 @@ class MermaController extends Controller
                 $insumo = null;
                 $producto = null;
                 $loteProductoId = null;
+                $consumioFondoFisico = false;
                 if ($request->tipo_elemento === 'INSUMO') {
                     $insumo = Inventario::query()->lockForUpdate()->findOrFail($request->inventario_id);
                     $resultado = $this->lotes->consumir($insumo, (float) $request->cantidad, "Merma: {$request->motivo}", $request->produccion_id ? Produccion::findOrFail($request->produccion_id) : null, (int) auth()->id(), 'MERMA');
                     $costoTotal = (float) $resultado['costo_total'];
+                    // El fondo CONTROL_ENVASE es la única dimensión física del
+                    // envase: el consumo anterior ya descontó el saldo real.
+                    $consumioFondoFisico = $insumo->naturaleza === 'CONTROL_ENVASE';
                 } else {
                     $producto = Producto::query()->with('tipoEnvase')->lockForUpdate()->findOrFail($request->producto_id);
                     if (floor((float) $request->cantidad) !== (float) $request->cantidad) {
@@ -117,12 +124,20 @@ class MermaController extends Controller
                     'costo_total' => $costoTotal,
                 ]);
 
-                $tipoEnvaseId = $insumo?->naturaleza === 'ENVASE_NUEVO'
-                    ? $this->envases->tipoIdDeInsumo($insumo)
-                    : (($producto && $request->boolean('afecta_envase')) ? $producto->tipo_envase_id : null);
+                $tipoEnvaseId = match (true) {
+                    $insumo?->naturaleza === 'CONTROL_ENVASE' => $this->envases->tipoIdDeInsumo($insumo),
+                    $insumo?->naturaleza === 'ENVASE_NUEVO' => $this->envases->tipoIdDeInsumo($insumo),
+                    $producto !== null && $request->boolean('afecta_envase') => $producto->tipo_envase_id,
+                    default => null,
+                };
                 if ($tipoEnvaseId) {
-                    $planta = $this->envases->inventarioPlanta((int) $tipoEnvaseId);
-                    $this->lotes->consumir($planta, (float) $request->cantidad, "Baja física de envase: {$request->motivo}", null, (int) auth()->id(), 'MERMA_ENVASE');
+                    // ENVASE_NUEVO y producto terminado con envase inutilizable
+                    // descuentan además el fondo físico. CONTROL_ENVASE ya se
+                    // descontó arriba, así que no se consume dos veces.
+                    if (! $consumioFondoFisico) {
+                        $planta = $this->envases->inventarioPlanta((int) $tipoEnvaseId);
+                        $this->lotes->consumir($planta, (float) $request->cantidad, "Baja física de envase: {$request->motivo}", null, (int) auth()->id(), 'MERMA_ENVASE');
+                    }
                     MovimientoEnvase::create([
                         'tipo_envase_id' => $tipoEnvaseId,
                         'user_id' => auth()->id(), 'tipo_movimiento' => 'BAJA_FISICA',

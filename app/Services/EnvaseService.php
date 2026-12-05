@@ -86,16 +86,22 @@ final class EnvaseService
      */
     public function conservacionTotal(): array
     {
-        $planta = Inventario::query()
-            ->where('naturaleza', 'CONTROL_ENVASE')
-            ->where('controla_stock', true)
-            ->get()
-            ->sum(fn (Inventario $inventario): float => (float) $inventario->stock_actual);
-
         return [
-            'planta' => (float) $planta,
+            'planta' => $this->totalPlanta(),
             'clientes' => (float) ClienteEnvase::query()->sum('cantidad'),
         ];
+    }
+
+    /**
+     * Total físico autoritativo de envases dentro de la planta. Es la misma
+     * fuente que usan la tarjeta gerencial y los controles de conservación.
+     */
+    public function totalPlanta(): float
+    {
+        return (float) Inventario::query()
+            ->where('naturaleza', 'CONTROL_ENVASE')
+            ->where('controla_stock', true)
+            ->sum('stock_actual');
     }
 
     public function ajustarCustodiaCliente(Cliente $cliente, int $tipoEnvaseId, int $variacion): ClienteEnvase

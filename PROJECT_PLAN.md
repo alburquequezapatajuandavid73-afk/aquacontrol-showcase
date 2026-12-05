@@ -701,6 +701,18 @@ Esta etapa no modifica Flutter, inicio de ruta ni frecuencia GPS. El siguiente b
 - En la interfaz, Categorías y Tipos de envase se agrupan bajo **Configuración**; las acciones diarias visibles son **Registrar compra** y **Nuevo artículo**.
 - La invitación para registrar saldo inicial solo aparece mientras exista al menos una presentación habilitada. Al completar todas las aperturas desaparece automáticamente, aunque la consulta permanece disponible desde Configuración.
 
+## Custodia física de envases y bajas de lote (5 de diciembre de 2026)
+
+- El fondo `CONTROL_ENVASE` es el total físico real de envases dentro de la planta (vacíos y llenos). Producción no lo altera; solo una venta/despacho con envase nuevo, una merma por rotura o un ajuste autorizado lo modifican.
+- `EnvaseService::totalPlanta()` es la fuente autoritativa de la tarjeta "Envases en planta" y de los controles de conservación.
+- Los lotes `FISICO-*` del fondo físico no tienen fecha de fabricación ni vencimiento: representan custodia, no un insumo perecedero. Las compras de envase nuevo conservan su vencimiento solo en la dimensión asignable a recetas.
+- La baja por vencimiento se rechaza para `CONTROL_ENVASE`. Si se da de baja un lote `ENVASE_NUEVO`, se descuenta la misma cantidad del fondo físico y se registra `MovimientoEnvase` tipo `BAJA_FISICA`.
+- Un lote dado de baja no se elimina: queda con `saldo_actual = 0` y `estado = 'AGOTADO'` como evidencia. La merma se vincula con `referencia_tipo = 'LOTE_INVENTARIO'` y `referencia_id`.
+- Las roturas de envases físicos se registran como merma del fondo `CONTROL_ENVASE`; el consumo se aplica una sola vez y se crea el movimiento de envase.
+- `inventario:marcar-vencidos`, `inventario:alertas` e `InventarioAlertasService` excluyen los lotes de `CONTROL_ENVASE`.
+- La migración `2026_12_05_010000_normalizar_lotes_fondo_envases.php` limpia fechas y devuelve a `DISPONIBLE` solo los lotes activos. Los lotes históricos con saldo cero no se modifican.
+- Las 91 unidades históricas dadas de baja antes de esta corrección no se revierten automáticamente: quedan como evidencia. Si siguen físicamente en planta, se restauran con toma física/ajuste autorizado.
+
 ## Integridad de presentaciones del catálogo (29 de septiembre de 2026)
 
 - `productos.cantidad_envases` representa unidades físicas indivisibles y por ello se almacena como entero sin signo, con valor `0` para productos sin envase.

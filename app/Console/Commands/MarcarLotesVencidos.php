@@ -28,6 +28,7 @@ final class MarcarLotesVencidos extends Command
     public function handle(ProductoVencidoService $productosVencidos): int
     {
         $consultaInsumos = LoteInventario::query()
+            ->whereHas('inventario', fn ($query) => $query->where('naturaleza', '!=', 'CONTROL_ENVASE'))
             ->where('saldo_actual', '>', 0)
             ->where('estado', 'DISPONIBLE')
             ->whereNotNull('fecha_vencimiento')

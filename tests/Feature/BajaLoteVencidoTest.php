@@ -8,7 +8,9 @@ use App\Models\HistorialInventario;
 use App\Models\Inventario;
 use App\Models\LoteInventario;
 use App\Models\Merma;
+use App\Models\MovimientoEnvase;
 use App\Models\Proveedor;
+use App\Models\TipoEnvase;
 use App\Models\User;
 use App\Services\CompraService;
 use App\Services\LoteInventarioService;
@@ -165,4 +167,125 @@ it('no permite recibir una compra de agua sin fecha de vencimiento', function ()
         ->toThrow(ValidationException::class, 'requiere fecha de vencimiento');
 
     expect((float) $agua->refresh()->stock_actual)->toBe(0.0);
+});
+
+function fondoEnvaseBaja(float $stock = 10, array $atributos = []): Inventario
+{
+    $tipo = TipoEnvase::query()->where('codigo', 'BIDON_20L')->firstOrFail();
+
+    return Inventario::create(array_merge([
+        'nombre_insumo' => 'Envases en planta · Bidón retornable 20 L',
+        'slug' => 'envases_planta_'.uniqid(),
+        'unidad_medida' => 'UND',
+        'stock_actual' => $stock,
+        'precio_unitario' => 8,
+        'stock_minimo_alerta' => 0,
+        'controla_stock' => true,
+        'naturaleza' => 'CONTROL_ENVASE',
+        'tipo_envase_id' => $tipo->id,
+        'requiere_vencimiento' => false,
+        'activo' => true,
+    ], $atributos));
+}
+
+it('rechaza la baja por vencimiento del fondo fisico de envases', function (): void {
+    $usuario = User::factory()->create(['estado' => true]);
+    $fondo = fondoEnvaseBaja(50);
+    $lote = loteBajaVencido($fondo, 'FISICO-LOTE-1', 50, today()->subDay()->toDateString());
+
+    expect(fn () => app(LoteInventarioService::class)->darDeBajaVencido($lote, $usuario->id))
+        ->toThrow(RuntimeException::class, 'no vencen');
+
+    expect((float) $fondo->refresh()->stock_actual)->toBe(50.0)
+        ->and((float) $lote->refresh()->saldo_actual)->toBe(50.0)
+        ->and($lote->estado)->toBe('DISPONIBLE')
+        ->and(Merma::query()->where('inventario_id', $fondo->id)->count())->toBe(0);
+});
+
+it('acompaña la baja de un envase nuevo con la salida del fondo fisico', function (): void {
+    $usuario = User::factory()->create(['estado' => true]);
+    $tipo = TipoEnvase::query()->where('codigo', 'BIDON_20L')->firstOrFail();
+    $nuevo = insumoBajaVencido([
+        'nombre_insumo' => 'Envase Bidón Nuevo sin caño 20L',
+        'slug' => 'envase_nuevo_20l',
+        'unidad_medida' => 'UND',
+        'stock_actual' => 10,
+        'naturaleza' => 'ENVASE_NUEVO',
+        'tipo_envase_id' => $tipo->id,
+        'requiere_vencimiento' => true,
+    ]);
+    $fondo = fondoEnvaseBaja(10, ['tipo_envase_id' => $tipo->id]);
+
+    $loteNuevo = loteBajaVencido($nuevo, 'CMP-ENV-1', 10, today()->subDay()->toDateString());
+    $loteFondo = loteBajaVencido($fondo, 'FISICO-CMP-ENV-1', 10, null);
+
+    $resultado = app(LoteInventarioService::class)->darDeBajaVencido($loteNuevo, $usuario->id);
+
+    expect((float) $nuevo->refresh()->stock_actual)->toBe(0.0)
+        ->and((float) $fondo->refresh()->stock_actual)->toBe(0.0)
+        ->and((float) $loteFondo->refresh()->saldo_actual)->toBe(0.0)
+        ->and($loteFondo->estado)->toBe('AGOTADO');
+
+    $this->assertDatabaseHas('movimientos_envases', [
+        'tipo_envase_id' => $tipo->id,
+        'tipo_movimiento' => 'BAJA_FISICA',
+        'cantidad' => 10,
+    ]);
+
+    $merma = Merma::query()->findOrFail($resultado['merma_id']);
+    expect($merma->referencia_tipo)->toBe('LOTE_INVENTARIO')
+        ->and((int) $merma->referencia_id)->toBe($loteNuevo->id);
+});
+
+it('registra la merma de un envase en planta sin duplicar el consumo fisico', function (): void {
+    $usuario = User::factory()->create(['estado' => true]);
+    $fondo = fondoEnvaseBaja(10);
+    $loteFondo = loteBajaVencido($fondo, 'FISICO-MERMA-1', 10, null);
+
+    $this->withoutMiddleware()->actingAs($usuario)
+        ->post(route('produccion.mermas.store'), [
+            'tipo_elemento' => 'INSUMO',
+            'inventario_id' => $fondo->id,
+            'cantidad' => 3,
+            'categoria' => 'insumo',
+            'motivo' => 'Bidón roto en planta',
+        ])
+        ->assertRedirect(route('produccion.mermas'));
+
+    expect((float) $fondo->refresh()->stock_actual)->toBe(7.0)
+        ->and((float) $loteFondo->refresh()->saldo_actual)->toBe(7.0)
+        ->and(MovimientoEnvase::query()->where('tipo_movimiento', 'BAJA_FISICA')->count())->toBe(1)
+        ->and(HistorialInventario::query()
+            ->where('entidad_id', $fondo->id)
+            ->where('categoria_movimiento', 'MERMA')
+            ->count())->toBe(1);
+});
+
+it('no marca como vencidos los lotes del fondo fisico de envases', function (): void {
+    $fondo = fondoEnvaseBaja(5);
+    $loteFondo = loteBajaVencido($fondo, 'FISICO-VENCIDO-1', 5, today()->subDay()->toDateString());
+
+    $this->artisan('inventario:marcar-vencidos')->assertSuccessful();
+
+    expect($loteFondo->refresh()->estado)->toBe('DISPONIBLE');
+});
+
+it('normaliza solo los lotes activos del fondo fisico al ejecutar la migracion', function (): void {
+    $fondo = fondoEnvaseBaja(5);
+    $activo = loteBajaVencido($fondo, 'FISICO-ACTIVO-1', 5, today()->subDay()->toDateString());
+    $activo->update(['fecha_fabricacion' => today()->subYear(), 'estado' => 'VENCIDO']);
+    $historico = loteBajaVencido($fondo, 'FISICO-HISTORICO-1', 0, today()->subMonth()->toDateString());
+    $historico->update(['fecha_fabricacion' => today()->subMonths(2), 'estado' => 'AGOTADO']);
+
+    $migracion = require database_path('migrations/2026_12_05_010000_normalizar_lotes_fondo_envases.php');
+    $migracion->up();
+
+    $activo->refresh();
+    $historico->refresh();
+
+    expect($activo->fecha_vencimiento)->toBeNull()
+        ->and($activo->fecha_fabricacion)->toBeNull()
+        ->and($activo->estado)->toBe('DISPONIBLE')
+        ->and($historico->fecha_vencimiento?->toDateString())->toBe(today()->subMonth()->toDateString())
+        ->and($historico->estado)->toBe('AGOTADO');
 });

@@ -17,6 +17,7 @@ use App\Models\Merma;
 use App\Models\Produccion;
 use App\Models\Producto;
 use App\Models\TipoEnvase;
+use App\Services\EnvaseService;
 use App\Services\InventarioService;
 use App\Services\LoteInventarioService;
 use App\Services\SaldoInicialEnvaseService;
@@ -35,6 +36,7 @@ final class ProduccionController extends Controller
         private readonly InventarioService $inventarioService,
         private readonly LoteInventarioService $loteInventarioService,
         private readonly SaldoInicialEnvaseService $saldoInicialEnvases,
+        private readonly EnvaseService $envases,
     ) {}
 
     public function configurarStockInicial(RegistrarSaldoInicialEnvasesRequest $request)
@@ -100,7 +102,7 @@ final class ProduccionController extends Controller
         // Este fondo representa todos los envases físicamente dentro de la planta,
         // sin distinguir vacíos/llenos. Producción no cambia la custodia; una venta
         // con "Envases Nuevos" en su receta sí la transfiere al cliente.
-        $totalEnvasesPlanta = (float) Inventario::query()->where('naturaleza', 'CONTROL_ENVASE')->sum('stock_actual');
+        $totalEnvasesPlanta = $this->envases->totalPlanta();
         $categoriasInsumo = CategoriaInsumo::query()->where('activo', true)->orderBy('nombre')->get();
         $categoriasGestion = CategoriaInsumo::query()->withCount('insumos')->orderByDesc('activo')->orderBy('nombre')->get();
         $tiposEnvase = TipoEnvase::query()
@@ -151,7 +153,9 @@ final class ProduccionController extends Controller
             'lotes' => $lotes,
             'estado' => $filtros['estado'] ?? null,
             'saldoLotes' => (float) LoteInventario::where('inventario_id', $insumo->id)->where('saldo_actual', '>', 0)->sum('saldo_actual'),
-            'vencidos' => LoteInventario::where('inventario_id', $insumo->id)->where('saldo_actual', '>', 0)->whereDate('fecha_vencimiento', '<', today())->count(),
+            'vencidos' => $insumo->naturaleza === 'CONTROL_ENVASE'
+                ? 0
+                : LoteInventario::where('inventario_id', $insumo->id)->where('saldo_actual', '>', 0)->whereDate('fecha_vencimiento', '<', today())->count(),
         ]);
     }
 

@@ -22,9 +22,10 @@ final class InventarioAlertas extends Command
     public function handle(): int
     {
         $productosSinCosto = Producto::query()->where('costo_promedio', '<=', 0)->where('estado', true)->orderBy('nombreProducto')->get();
-        $lotesVencidos = LoteInventario::query()->where('saldo_actual', '>', 0)->whereDate('fecha_vencimiento', '<', today())->with('inventario')->get();
+        $lotesVencidos = LoteInventario::query()->whereHas('inventario', fn ($query) => $query->where('naturaleza', '!=', 'CONTROL_ENVASE'))->where('saldo_actual', '>', 0)->whereDate('fecha_vencimiento', '<', today())->with('inventario')->get();
         $diasAlerta = (int) config('inventario.dias_alerta_vencimiento', 7);
         $lotesPorVencer = LoteInventario::query()
+            ->whereHas('inventario', fn ($query) => $query->where('naturaleza', '!=', 'CONTROL_ENVASE'))
             ->where('saldo_actual', '>', 0)
             ->where('estado', 'DISPONIBLE')
             ->whereNotNull('fecha_vencimiento')

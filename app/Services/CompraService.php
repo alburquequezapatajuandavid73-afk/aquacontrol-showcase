@@ -366,8 +366,13 @@ final class CompraService
                     'inventario_id' => $envasesPlanta->id,
                     'codigo_lote' => 'FISICO-'.mb_substr($codigoLote, 0, 73),
                     'fecha_ingreso' => now()->toDateString(),
-                    'fecha_fabricacion' => $detalle->fecha_fabricacion,
-                    'fecha_vencimiento' => $detalle->fecha_vencimiento,
+                    // El fondo CONTROL_ENVASE representa custodia física, no un
+                    // insumo perecedero. Aunque el envase nuevo comprado tenga
+                    // vencimiento para su dimensión asignable, el bidón que ya
+                    // está en planta no vence y no debe aparecer en bajas por
+                    // vencimiento.
+                    'fecha_fabricacion' => null,
+                    'fecha_vencimiento' => null,
                     'cantidad_inicial' => $cantidad,
                     'saldo_actual' => $cantidad,
                     'costo_unitario' => $costoNuevo,

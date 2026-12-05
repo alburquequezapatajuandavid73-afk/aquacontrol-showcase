@@ -8,6 +8,19 @@
 
 ---
 
+## [Sin versionar] — 5 de diciembre de 2026
+
+### Inventario — envases en planta, mermas y bajas de lote
+
+- `ENVASES EN PLANTA` — El fondo `CONTROL_ENVASE` representa el total físico real de envases dentro de la planta. La tarjeta usa `EnvaseService::totalPlanta()` como fuente autoritativa compartida con conservación y reportes.
+- `SIN VENCIMIENTO` — Los lotes del fondo físico (`FISICO-*`) se crean sin fecha de fabricación ni vencimiento. Compras ya no copia el vencimiento del envase nuevo a la custodia física.
+- `BAJA POR VENCIMIENTO` — `LoteInventarioService::darDeBajaVencido` rechaza lotes de `CONTROL_ENVASE`. La baja de un lote `ENVASE_NUEVO` descuenta además la misma cantidad del fondo físico y registra `MovimientoEnvase` tipo `BAJA_FISICA`.
+- `EVIDENCIA` — El lote dado de baja se conserva con `saldo_actual = 0` y `estado = 'AGOTADO'`; no se elimina. La merma queda vinculada con `referencia_tipo = 'LOTE_INVENTARIO'` y `referencia_id`.
+- `MERMAS` — El formulario de mermas incluye los fondos `CONTROL_ENVASE` para roturas. El consumo físico se registra una sola vez y se crea el movimiento de envase.
+- `ALERTAS` — `inventario:marcar-vencidos`, `inventario:alertas` e `InventarioAlertasService` excluyen los lotes de `CONTROL_ENVASE`.
+- `MIGRACIÓN` — `2026_12_05_010000_normalizar_lotes_fondo_envases.php` limpia fechas y devuelve a `DISPONIBLE` solo los lotes activos; los lotes con saldo cero se conservan intactos como evidencia.
+- `TEST` — 5 pruebas nuevas en `BajaLoteVencidoTest` y refuerzo de `PurchaseSupplyChainTest`. Suite completa: **424 pruebas / 3.100 aserciones**; `npm run build` y `composer audit` correctos.
+
 ## [Sin versionar] — 18 de noviembre de 2026
 
 ### Plataforma — acceso total del SuperAdmin, roles por perfil y seeders operativos
