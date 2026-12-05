@@ -42,8 +42,9 @@
     const TONOS_ALERTA = {
         lote_vencido: { punto: 'bg-rose-500', chip: 'bg-rose-50 text-rose-700', accion: 'Dar de baja' },
         lote_por_vencer: { punto: 'bg-amber-500', chip: 'bg-amber-50 text-amber-700', accion: 'Revisar' },
-        producto_lote_vencido: { punto: 'bg-rose-500', chip: 'bg-rose-50 text-rose-700', accion: 'Revisar lote' },
+        producto_lote_vencido: { punto: 'bg-rose-500', chip: 'bg-rose-50 text-rose-700', accion: 'Dar de baja' },
         producto_lote_por_vencer: { punto: 'bg-amber-500', chip: 'bg-amber-50 text-amber-700', accion: 'Revisar' },
+        merma_producto_vencido: { punto: 'bg-rose-500', chip: 'bg-rose-50 text-rose-700', accion: 'Ver merma' },
         sin_costo: { punto: 'bg-slate-400', chip: 'bg-slate-100 text-slate-600', accion: 'Completar' },
         reserva_activa: { punto: 'bg-sky-500', chip: 'bg-sky-50 text-sky-700', accion: 'Ver pedido' },
     };

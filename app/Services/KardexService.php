@@ -20,17 +20,29 @@ final class KardexService
 {
     public const CATEGORIAS = ['APERTURA', 'ENTREGA', 'SALIDA', 'MERMA', 'AJUSTE'];
 
-    public function registrarIngreso(Model $entidad, float $cantidad, string $concepto, ?string $lote = null, ?float $costoUnitario = null, ?int $userId = null, string $categoria = 'ENTREGA', ?string $referenciaTipo = null, ?int $referenciaId = null, ?int $loteProductoId = null): HistorialInventario
+    public function registrarIngreso(Model $entidad, float|int|string $cantidad, string $concepto, ?string $lote = null, float|int|string|null $costoUnitario = null, ?int $userId = null, string $categoria = 'ENTREGA', ?string $referenciaTipo = null, ?int $referenciaId = null, ?int $loteProductoId = null): HistorialInventario
     {
-        return $this->mover($entidad, abs($cantidad), 'ingreso', $categoria, $concepto, $lote, $costoUnitario, $userId, $referenciaTipo, $referenciaId, $loteProductoId);
+        return $this->mover($entidad, $this->absDecimal($cantidad, 3), 'ingreso', $categoria, $concepto, $lote, $costoUnitario, $userId, $referenciaTipo, $referenciaId, $loteProductoId);
     }
 
-    public function registrarEgreso(Model $entidad, float $cantidad, string $concepto, ?string $lote = null, ?float $costoUnitario = null, ?int $userId = null, string $categoria = 'SALIDA', ?string $referenciaTipo = null, ?int $referenciaId = null, ?int $loteProductoId = null): HistorialInventario
+    public function registrarEgreso(Model $entidad, float|int|string $cantidad, string $concepto, ?string $lote = null, float|int|string|null $costoUnitario = null, ?int $userId = null, string $categoria = 'SALIDA', ?string $referenciaTipo = null, ?int $referenciaId = null, ?int $loteProductoId = null): HistorialInventario
     {
-        return $this->mover($entidad, -abs($cantidad), 'egreso', $categoria, $concepto, $lote, $costoUnitario, $userId, $referenciaTipo, $referenciaId, $loteProductoId);
+        return $this->mover(
+            $entidad,
+            '-'.$this->absDecimal($cantidad, 3),
+            'egreso',
+            $categoria,
+            $concepto,
+            $lote,
+            $costoUnitario,
+            $userId,
+            $referenciaTipo,
+            $referenciaId,
+            $loteProductoId,
+        );
     }
 
-    public function registrarAjuste(Model $entidad, float $stockFisico, string $justificacion, ?int $userId = null): HistorialInventario
+    public function registrarAjuste(Model $entidad, float|int|string $stockFisico, string $justificacion, ?int $userId = null): HistorialInventario
     {
         if (mb_strlen(trim($justificacion)) < 10) {
             throw new InvalidArgumentException('La justificación del ajuste debe tener al menos 10 caracteres.');
@@ -40,16 +52,17 @@ final class KardexService
             $actorId = $this->resolverActor($userId);
             $columna = $this->columnaStock($entidad);
             $bloqueado = $entidad->newQuery()->lockForUpdate()->findOrFail($entidad->getKey());
-            $anterior = (float) $bloqueado->{$columna};
-            $diferencia = $stockFisico - $anterior;
+            $anterior = $this->decimal($bloqueado->{$columna}, 3);
+            $stockFisicoDecimal = $this->decimal($stockFisico, 3);
+            $diferencia = bcsub($stockFisicoDecimal, $anterior, 3);
 
-            if ($diferencia === 0.0) {
+            if (bccomp($diferencia, '0', 3) === 0) {
                 throw new InvalidArgumentException('El stock físico coincide con el sistema; no existe diferencia que ajustar.');
             }
 
-            $bloqueado->forceFill([$columna => $stockFisico])->save();
+            $bloqueado->forceFill([$columna => $stockFisicoDecimal])->save();
 
-            return $this->crearAsiento($bloqueado, abs($diferencia), 'ajuste', 'AJUSTE', $anterior, $stockFisico, $justificacion, null, null, $actorId, 'AJUSTE_FISICO', null);
+            return $this->crearAsiento($bloqueado, $this->absDecimal($diferencia, 3), 'ajuste', 'AJUSTE', $anterior, $stockFisicoDecimal, $justificacion, null, null, $actorId, 'AJUSTE_FISICO', null);
         });
     }
 
@@ -57,9 +70,9 @@ final class KardexService
      * Documenta una pérdida de unidades que ya salieron del stock. No modifica
      * nuevamente el saldo: reclasifica el egreso de ruta como merma auditable.
      */
-    public function registrarMermaDespachada(Model $entidad, float $cantidad, string $concepto, int $userId, string $referenciaTipo, int $referenciaId, ?float $costoUnitario = null): HistorialInventario
+    public function registrarMermaDespachada(Model $entidad, float|int|string $cantidad, string $concepto, int $userId, string $referenciaTipo, int $referenciaId, float|int|string|null $costoUnitario = null): HistorialInventario
     {
-        if ($cantidad <= 0) {
+        if (bccomp($this->decimal($cantidad, 3), '0', 3) <= 0) {
             throw new InvalidArgumentException('La cantidad de merma debe ser mayor a cero.');
         }
 
@@ -67,11 +80,11 @@ final class KardexService
             $actorId = $this->resolverActor($userId);
             $columna = $this->columnaStock($entidad);
             $bloqueado = $entidad->newQuery()->lockForUpdate()->findOrFail($entidad->getKey());
-            $saldo = (float) $bloqueado->{$columna};
+            $saldo = $this->decimal($bloqueado->{$columna}, 3);
 
             return $this->crearAsiento(
                 $bloqueado,
-                $cantidad,
+                $this->decimal($cantidad, 3),
                 'merma_despachada',
                 'MERMA',
                 $saldo,
@@ -113,9 +126,10 @@ final class KardexService
             && $control->ultimo_hash === $ultimo?->hash_integridad;
     }
 
-    private function mover(Model $entidad, float $delta, string $tipo, string $categoria, string $concepto, ?string $lote, ?float $costoUnitario, ?int $userId, ?string $referenciaTipo, ?int $referenciaId, ?int $loteProductoId = null): HistorialInventario
+    private function mover(Model $entidad, float|int|string $delta, string $tipo, string $categoria, string $concepto, ?string $lote, float|int|string|null $costoUnitario, ?int $userId, ?string $referenciaTipo, ?int $referenciaId, ?int $loteProductoId = null): HistorialInventario
     {
-        if ($delta === 0.0) {
+        $delta = $this->decimal($delta, 3);
+        if (bccomp($delta, '0', 3) === 0) {
             throw new InvalidArgumentException('La cantidad del movimiento debe ser mayor a cero.');
         }
         $this->validarCategoria($categoria);
@@ -124,25 +138,31 @@ final class KardexService
             $actorId = $this->resolverActor($userId);
             $columna = $this->columnaStock($entidad);
             $bloqueado = $entidad->newQuery()->lockForUpdate()->findOrFail($entidad->getKey());
-            $anterior = (float) $bloqueado->{$columna};
-            $posterior = $anterior + $delta;
+            $anterior = $this->decimal($bloqueado->{$columna}, 3);
+            $posterior = bcadd($anterior, $delta, 3);
 
-            if ($posterior < 0) {
+            if (bccomp($posterior, '0', 3) < 0) {
                 throw new RuntimeException("Stock insuficiente para '{$this->nombre($bloqueado)}'. Disponible: {$anterior}.");
             }
 
-            $costo = $costoUnitario ?? $this->costoPorDefecto($bloqueado);
+            $costo = $this->decimal($costoUnitario ?? $this->costoPorDefecto($bloqueado), 4);
             $atributos = [$columna => $posterior];
-            if ($bloqueado instanceof Producto && $delta > 0 && $costo > 0) {
-                $atributos['costo_promedio'] = $this->promedioPonderado($bloqueado, $anterior, $posterior, abs($delta), $costo);
+            if ($bloqueado instanceof Producto && bccomp($delta, '0', 3) > 0 && bccomp($costo, '0', 4) > 0) {
+                $atributos['costo_promedio'] = $this->promedioPonderado(
+                    $bloqueado,
+                    (float) $anterior,
+                    (float) $posterior,
+                    (float) $this->absDecimal($delta, 3),
+                    (float) $costo,
+                );
             }
             $bloqueado->forceFill($atributos)->save();
 
-            return $this->crearAsiento($bloqueado, abs($delta), $tipo, $categoria, $anterior, $posterior, $concepto, $lote, $costo, $actorId, $referenciaTipo, $referenciaId, $loteProductoId);
+            return $this->crearAsiento($bloqueado, $this->absDecimal($delta, 3), $tipo, $categoria, $anterior, $posterior, $concepto, $lote, $costo, $actorId, $referenciaTipo, $referenciaId, $loteProductoId);
         });
     }
 
-    private function crearAsiento(Model $entidad, float $cantidad, string $tipo, string $categoria, float $anterior, float $posterior, string $concepto, ?string $lote, ?float $costoUnitario, int $userId, ?string $referenciaTipo, ?int $referenciaId, ?int $loteProductoId = null): HistorialInventario
+    private function crearAsiento(Model $entidad, string $cantidad, string $tipo, string $categoria, string $anterior, string $posterior, string $concepto, ?string $lote, float|int|string|null $costoUnitario, int $userId, ?string $referenciaTipo, ?int $referenciaId, ?int $loteProductoId = null): HistorialInventario
     {
         $empresaId = (int) ($entidad->getAttribute('empresa_id') ?? app(EmpresaActual::class)->idParaRegistro());
         $secuencia = DB::table('kardex_secuencias')->lockForUpdate()->where('id', $empresaId)->first();
@@ -151,7 +171,8 @@ final class KardexService
             $secuencia = DB::table('kardex_secuencias')->lockForUpdate()->where('id', $empresaId)->first();
         }
 
-        $costo = $costoUnitario ?? $this->costoPorDefecto($entidad);
+        $costo = $this->decimal($costoUnitario ?? $this->costoPorDefecto($entidad), 4);
+        $cantidad = $this->absDecimal($cantidad, 3);
         $datos = [
             'secuencia' => ((int) $secuencia->ultima_secuencia) + 1,
             'hash_anterior' => $secuencia->ultimo_hash,
@@ -161,9 +182,9 @@ final class KardexService
             'nombre_elemento' => $this->nombre($entidad),
             'tipo_movimiento' => $tipo,
             'categoria_movimiento' => $categoria,
-            'cantidad' => abs($cantidad),
+            'cantidad' => $cantidad,
             'precio_unitario' => $costo,
-            'precio_total' => round(abs($cantidad) * $costo, 4),
+            'precio_total' => bcmul($cantidad, $costo, 4),
             'stock_anterior' => $anterior,
             'stock_posterior' => $posterior,
             'concepto' => $concepto,
@@ -218,6 +239,24 @@ final class KardexService
             $datos['referencia_tipo'] ?? '', $datos['referencia_id'] ?? '',
             $datos['responsable_nombre'] ?? '',
         ]));
+    }
+
+    private function decimal(float|int|string|null $valor, int $scale): string
+    {
+        $valor = $valor ?? 0;
+        $texto = (string) $valor;
+        if (! is_numeric($texto)) {
+            throw new InvalidArgumentException("Cantidad numérica no válida: {$texto}.");
+        }
+
+        return bcadd($texto, '0', $scale);
+    }
+
+    private function absDecimal(float|int|string $valor, int $scale): string
+    {
+        $decimal = $this->decimal($valor, $scale);
+
+        return bccomp($decimal, '0', $scale) < 0 ? bcsub('0', $decimal, $scale) : $decimal;
     }
 
     private function costoPorDefecto(Model $entidad): float

@@ -135,7 +135,8 @@ it('alerta lotes de producto vencidos y por vencer agrupados por producto', func
         ->and($vencido['producto'])->toBe('Bidón alerta de vencimiento')
         ->and($vencido['saldo'])->toBe(4.0)
         ->and($vencido['mensaje'])->toContain('Producto vencido')
-        ->and($vencido['accion_url'])->toContain('vencimiento=vencidos')
+        ->and($vencido['accion_url'])->toContain('/baja')
+        ->and($vencido['url'])->toContain('vencimiento=vencidos')
         ->and($porVencer)->not->toBeNull()
         ->and($porVencer['mensaje'])->toContain('vence en 3 día(s)')
         ->and($porVencer['accion_url'])->toContain('vencimiento=por_vencer');

@@ -10,6 +10,7 @@ use App\Models\Delivery;
 use App\Models\DetalleVenta;
 use App\Models\DeudaCliente;
 use App\Models\Empresa;
+use App\Models\LoteProducto;
 use App\Models\MovimientoEnvase;
 use App\Models\Pedido;
 use App\Models\Sede;
@@ -49,6 +50,20 @@ final class CompletarPedidoAction
             }
             if (! $pedido->sede_id) {
                 throw new RuntimeException('El pedido no tiene una sede operativa clasificada y no puede liquidarse.');
+            }
+            // Si el vencimiento ocurre entre salida a ruta y entrega, no se
+            // liquida la venta. El stock no se vuelve a descontar ni se inventa
+            // una reintegración; la entrega debe reprogramarse/incidirse.
+            foreach ($pedido->detalles as $detalle) {
+                if ($detalle->lote_producto_id === null) {
+                    continue;
+                }
+                $lote = LoteProducto::query()->find($detalle->lote_producto_id);
+                if ($lote?->fecha_vencimiento?->lt(today())) {
+                    throw ValidationException::withMessages([
+                        'estado_entrega' => "El lote {$lote->codigo_lote} de {$detalle->producto?->nombreProducto} venció antes de la entrega; no se puede liquidar la venta.",
+                    ]);
+                }
             }
             $actor = User::query()->findOrFail($actorId);
             $sede = Sede::query()->findOrFail($pedido->sede_id);

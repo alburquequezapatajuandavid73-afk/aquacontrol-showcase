@@ -11,6 +11,7 @@ use App\Models\Delivery;
 use App\Models\IncidenciaReparto;
 use App\Models\MovimientoEnvase;
 use App\Models\Pedido;
+use App\Models\Producto;
 use App\Models\RepartoLote;
 use App\Models\ReservaStockPedido;
 use App\Models\User;
@@ -48,6 +49,7 @@ final class DeliveryService
         private readonly TrackingOutboxService $tracking,
         private readonly MermaRepartoService $mermas,
         private readonly EnvaseService $envases,
+        private readonly StockDisponibleService $stockDisponible,
     ) {}
 
     /**
@@ -529,6 +531,17 @@ final class DeliveryService
             if ($reserva && $reserva->estado !== ReservaStockPedido::RESERVADA) {
                 throw ValidationException::withMessages([
                     'estado_entrega' => "La reserva de {$detalle->producto?->nombreProducto} ya fue procesada.",
+                ]);
+            }
+
+            // Fase D: un lote vencido o no vendible no puede salir a ruta.
+            // La reserva propia no se resta aquí; solo se bloquea el saldo vencido.
+            $producto = Producto::query()->lockForUpdate()->findOrFail((int) $detalle->producto_id);
+            $vencido = $this->stockDisponible->vencidoNoProcesado((int) $detalle->producto_id);
+            $fisico = (string) $producto->stock;
+            if (bccomp((string) $detalle->cantidad, bcsub($fisico, (string) $vencido, 3), 3) > 0) {
+                throw ValidationException::withMessages([
+                    'estado_entrega' => "No hay stock vendible suficiente de {$producto->nombreProducto} para iniciar ruta; revisa lotes vencidos y conciliación.",
                 ]);
             }
 

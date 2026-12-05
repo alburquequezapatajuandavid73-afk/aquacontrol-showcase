@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\LoteInventario;
 use App\Models\LoteProducto;
+use App\Models\Merma;
 use App\Models\Producto;
 use App\Models\ReservaStockPedido;
 use Illuminate\Support\Collection;
@@ -31,6 +32,7 @@ final class InventarioAlertasService
             ...$this->alertasPorVencer(),
             ...$this->alertasProductosVencidos(),
             ...$this->alertasProductosPorVencer(),
+            ...$this->alertasMermasProductoVencido(),
             ...$this->alertasSinCosto(),
             ...$this->alertasReservas(),
         ];
@@ -157,6 +159,7 @@ final class InventarioAlertasService
             ->where('saldo_actual', '>', 0)
             ->whereNotNull('fecha_vencimiento')
             ->whereDate('fecha_vencimiento', '<', today())
+            ->where('estado', '!=', LoteProducto::ESTADO_ANULADO)
             ->with('producto:id,nombreProducto,unidad_medida')
             ->orderBy('fecha_vencimiento')
             ->orderBy('id')
@@ -220,11 +223,17 @@ final class InventarioAlertasService
                     'vencimiento' => $vencido ? 'vencidos' : 'por_vencer',
                 ]);
 
+                // `url` conserva el destino histórico. La acción principal lleva
+                // directamente al formulario transaccional de baja cuando hay saldo vencido.
+                $accionUrl = $vencido
+                    ? route('produccion.lotesProducto.baja', $primero->id)
+                    : $url;
+
                 return [
                     'tipo' => $tipo,
                     'mensaje' => $mensaje,
                     'url' => $url,
-                    'accion_url' => $url,
+                    'accion_url' => $accionUrl,
                     'producto_id' => $primero->producto_id,
                     'producto' => $nombre,
                     'saldo' => round($saldo, 3),
@@ -237,6 +246,39 @@ final class InventarioAlertasService
             ->values();
 
         return $this->limitarGrupos($grupos);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function alertasMermasProductoVencido(): array
+    {
+        $url = route('produccion.lotesProducto.index');
+
+        return Merma::query()
+            ->where('referencia_tipo', 'MERMA_PRODUCTO_VENCIDO')
+            ->where('motivo', 'Producto vencido')
+            ->with('producto:id,nombreProducto,unidad_medida')
+            ->orderByDesc('id')
+            ->limit(self::LIMITE_GRUPOS)
+            ->get()
+            ->map(fn (Merma $merma): array => [
+                'tipo' => 'merma_producto_vencido',
+                'mensaje' => 'Baja automática por vencimiento: '
+                    .($merma->producto?->nombreProducto ?? 'Producto').' · '
+                    .$this->formatearCantidad((float) $merma->cantidad).' '
+                    .($merma->producto?->unidad_medida ?? '')
+                    .' · lote '.($merma->lote_codigo ?? '-'),
+                'url' => $url,
+                'accion_url' => $url,
+                'producto_id' => $merma->producto_id,
+                'producto' => $merma->producto?->nombreProducto,
+                'lote_codigo' => $merma->lote_codigo,
+                'lote_producto_id' => $merma->lote_producto_id,
+                'saldo' => round((float) $merma->cantidad, 3),
+                'unidad' => $merma->producto?->unidad_medida ?? '',
+                'costo_total' => (float) $merma->costo_total,
+            ])
+            ->values()
+            ->all();
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -263,6 +305,7 @@ final class InventarioAlertasService
                 'tipo' => 'reserva_activa',
                 'mensaje' => "Reserva activa: Pedido {$reserva->pedido?->codigo_comprobante}",
                 'url' => route('pedidos.index'),
+                'accion_url' => route('pedidos.index'),
             ];
         }
 

@@ -10,16 +10,18 @@ use App\Models\LoteProducto;
 use App\Models\Merma;
 use App\Models\PedidoDetalle;
 use App\Models\Producto;
+use App\Services\ProductoVencidoService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\View\View;
 
 /**
  * Fase 4 (P1-3): reporte y trazabilidad de lotes de producto terminado.
  *
- * Es una vista de consulta: no modifica stock ni lotes. `productos.stock` sigue
- * siendo la autoridad de disponibilidad; aquí solo se muestran los saldos por
- * lote, vencimientos, diferencias de conciliación y el recorrido del lote hacia
- * producción, pedidos, ventas y mermas.
+ * Consulta de lotes + baja transaccional explícita de producto vencido.
+ * `productos.stock` sigue siendo la autoridad de disponibilidad. La escritura
+ * se delega a ProductoVencidoService; el reporte no modifica nada por sí mismo.
  */
 final class LoteProductoController extends Controller
 {
@@ -144,6 +146,32 @@ final class LoteProductoController extends Controller
             'productosConVidaUtil' => $productosConVidaUtil,
             'totalLotes' => (clone $lotesVigentes)->count(),
         ]);
+    }
+
+    public function darDeBajaForm(int $lote): View
+    {
+        $lote = LoteProducto::query()->with('producto')->findOrFail($lote);
+
+        return view('produccion.lotes-producto.baja', ['lote' => $lote]);
+    }
+
+    public function darDeBaja(int $lote, ProductoVencidoService $productosVencidos): RedirectResponse
+    {
+        $loteModel = LoteProducto::query()->findOrFail($lote);
+        $actorId = (int) Auth::id();
+        if ($actorId < 1) {
+            return redirect()->route('produccion.lotesProducto.baja', $loteModel)
+                ->with('error', 'Se requiere un usuario activo para registrar la baja.');
+        }
+
+        $merma = $productosVencidos->darDeBajaLoteVencido($loteModel, $actorId);
+        if ($merma === null) {
+            return redirect()->route('produccion.lotesProducto.baja', $loteModel)
+                ->with('error', 'No se puede dar de baja: revisa vencimiento, saldo, vida útil, reservas, stock, empresa y si ya fue procesado.');
+        }
+
+        return redirect()->route('produccion.lotesProducto.show', $loteModel)
+            ->with('success', "Baja registrada: {$merma->cantidad} unidad(es) en merma y stock/Kardex actualizados.");
     }
 
     public function show(int $lote): View

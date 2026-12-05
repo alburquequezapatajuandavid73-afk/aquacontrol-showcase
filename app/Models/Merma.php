@@ -11,6 +11,14 @@ class Merma extends Model
 
     protected $table = 'mermas';
 
+    protected $casts = [
+        'cantidad' => 'decimal:3',
+        'costo_unitario' => 'decimal:4',
+        'costo_total' => 'decimal:2',
+        'lote_producto_id' => 'integer',
+        'referencia_id' => 'integer',
+    ];
+
     protected $fillable = [
         'user_id',
         'inventario_id',
@@ -27,6 +35,8 @@ class Merma extends Model
         'costo_unitario',
         'costo_total',
         'lote_producto_id',
+        'referencia_tipo',
+        'referencia_id',
     ];
 
     // Relación con el usuario que registra

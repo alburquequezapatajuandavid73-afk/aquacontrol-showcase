@@ -43,12 +43,25 @@ final class PedidoService
             $detalles = [];
             $total = 0.0;
 
-            foreach (collect($datos['productos'] ?? [])->sortBy(fn ($linea) => $linea['producto_id'] ?? $linea['id'] ?? 0) as $linea) {
-                $productoId = (int) ($linea['producto_id'] ?? $linea['id'] ?? 0);
-                $cantidad = (int) ($linea['cantidad'] ?? 0);
-                if ($productoId < 1 || $cantidad < 1) {
-                    continue;
-                }
+            // Un mismo producto no puede eludir stock repitiendo líneas. Se
+            // agrega antes de validar disponibilidad, calcular precio y reservar.
+            $lineas = collect($datos['productos'] ?? [])
+                ->map(fn ($linea): array => [
+                    'productoId' => (int) ($linea['producto_id'] ?? $linea['id'] ?? 0),
+                    'cantidad' => (int) ($linea['cantidad'] ?? 0),
+                ])
+                ->filter(fn (array $linea): bool => $linea['productoId'] >= 1 && $linea['cantidad'] >= 1)
+                ->groupBy('productoId')
+                ->map(fn ($grupo, $productoId): array => [
+                    'productoId' => (int) $productoId,
+                    'cantidad' => (int) $grupo->sum('cantidad'),
+                ])
+                ->sortKeys()
+                ->values();
+
+            foreach ($lineas as $linea) {
+                $productoId = $linea['productoId'];
+                $cantidad = $linea['cantidad'];
 
                 $producto = $this->stockDisponible->bloquearYValidar($productoId, $cantidad);
 

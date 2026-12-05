@@ -218,6 +218,12 @@ Route::middleware(['auth', 'check.estado', ResolverEmpresaActual::class, Resolve
 
         // Fase 4 (P1-3): reporte y trazabilidad de lotes de producto terminado.
         Route::get('/produccion/lotes-producto', [LoteProductoController::class, 'index'])->name('produccion.lotesProducto.index');
+        Route::get('/produccion/lotes-producto/{lote}/baja', [LoteProductoController::class, 'darDeBajaForm'])
+            ->whereNumber('lote')
+            ->name('produccion.lotesProducto.baja');
+        Route::post('/produccion/lotes-producto/{lote}/baja', [LoteProductoController::class, 'darDeBaja'])
+            ->whereNumber('lote')
+            ->name('produccion.lotesProducto.darDeBaja');
         Route::get('/produccion/lotes-producto/{lote}', [LoteProductoController::class, 'show'])
             ->whereNumber('lote')
             ->name('produccion.lotesProducto.show');

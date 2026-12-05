@@ -73,9 +73,17 @@ final class VentaInmediataService
             $detalles = [];
             $consumosProducto = [];
 
+            // Repetir una línea no debe eludir la validación contra el stock.
             $productos = collect($datos['productos'])
                 ->filter(fn (array $producto): bool => (int) ($producto['cantidad'] ?? 0) > 0)
-                ->sortBy(fn (array $producto): int => (int) ($producto['id'] ?? $producto['producto_id'] ?? 0));
+                ->groupBy(fn (array $producto): int => (int) ($producto['id'] ?? $producto['producto_id'] ?? 0))
+                ->map(fn ($grupo, $productoId): array => array_merge($grupo->first(), [
+                    'id' => (int) $productoId,
+                    'producto_id' => (int) $productoId,
+                    'cantidad' => (int) $grupo->sum(fn (array $producto): int => (int) ($producto['cantidad'] ?? 0)),
+                ]))
+                ->sortKeys()
+                ->values();
 
             foreach ($productos as $entrada) {
                 $productoId = (int) ($entrada['id'] ?? $entrada['producto_id'] ?? 0);
