@@ -199,4 +199,22 @@
         </div></div>
     </div>
     <script>function almacenUI(){const vacio=()=>({id:null,nombre_insumo:'',categoria_insumo_id:'',naturaleza:'MATERIA_PRIMA',unidad_medida:'UND',stock_minimo_alerta:10,stock_actual:0,tipo_envase_id:'',ubicacion:'',es_reutilizable:false,controla_stock:true,permite_receta:true,requiere_lote:true,requiere_vencimiento:false});const categoriaVacia=()=>({id:null,nombre:'',descripcion:'',permite_receta:true,sistema:false});const tipoVacio=()=>({id:null,nombre:'',capacidad_litros:'',material:'',retornable:true,en_uso:false});return{configuracionAbierta:false,modalInsumo:false,modalTipo:false,modalCategoria:false,modalApertura:@js(old('_origen_formulario') === 'saldo_apertura'),form:vacio(),categoriaForm:categoriaVacia(),tipoForm:tipoVacio(),categoriasReceta:{{ Illuminate\Support\Js::from($categoriasInsumo->pluck('permite_receta','id')) }},opciones:[{nombre:'controla_stock',etiqueta:'Controlar existencias'},{nombre:'permite_receta',etiqueta:'Disponible para recetas'},{nombre:'requiere_lote',etiqueta:'Controlar por lote'},{nombre:'requiere_vencimiento',etiqueta:'Exigir vencimiento'},{nombre:'es_reutilizable',etiqueta:'Puede recuperarse y reutilizarse en producción'}],naturalezaProductiva(){return ['MATERIA_PRIMA','EMPAQUE','ENVASE_NUEVO'].includes(this.form.naturaleza)},puedeParticiparEnReceta(){return this.naturalezaProductiva()&&Boolean(this.categoriasReceta[String(this.form.categoria_insumo_id)])},opcionDeshabilitada(nombre){return nombre==='permite_receta'?!this.puedeParticiparEnReceta():nombre==='es_reutilizable'&&(!this.puedeParticiparEnReceta()||!this.form.permite_receta)},normalizarOpciones(){if(!this.puedeParticiparEnReceta()){this.form.permite_receta=false;this.form.es_reutilizable=false}else if(!this.form.permite_receta){this.form.es_reutilizable=false}},abrirApertura(){this.modalApertura=true},nuevo(){this.form=vacio();this.modalInsumo=true},editar(d){this.form=Object.assign(vacio(),d);this.limpiarDatosNaturaleza();this.modalInsumo=true},limpiarDatosNaturaleza(){if(this.form.naturaleza!=='ENVASE_NUEVO'){this.form.tipo_envase_id=''}this.normalizarOpciones()},abrirTipos(){this.tipoForm=tipoVacio();this.modalTipo=true},nuevoTipo(){this.tipoForm=tipoVacio()},editarTipo(d){this.tipoForm=Object.assign(tipoVacio(),d)},abrirCategorias(){this.categoriaForm=categoriaVacia();this.modalCategoria=true},nuevaCategoria(){this.categoriaForm=categoriaVacia()},editarCategoria(d){this.categoriaForm=Object.assign(categoriaVacia(),d)}}}</script>
-</x-app-layout>
+
+
+<script data-turbo-eval="false">
+// Fase: no refresh para insumos vencidos. Re-render solo <main> vía Turbo; sidebar persistente. No cambia lógica.
+(function () {
+    const INSUMOS_VENCIDOS_INTERVAL_MS = 15000;
+    function startInsumosVencidos() {
+        if (window.__insumosVencidosInterval) return;
+        window.__insumosVencidosInterval = setInterval(function () {
+            if (document.hidden) return;
+            if (window.Turbo && typeof window.Turbo.visit === 'function') {
+                window.Turbo.visit(window.location.href, { action: 'replace', frame: 'main' });
+            }
+        }, INSUMOS_VENCIDOS_INTERVAL_MS);
+    }
+    document.addEventListener('DOMContentLoaded', startInsumosVencidos);
+    document.addEventListener('turbo:load', startInsumosVencidos);
+})();
+</script></x-app-layout>
