@@ -52,3 +52,56 @@ function syncSidebarActive(newBody) {
 document.addEventListener('turbo:before-render', (event) => {
     try { syncSidebarActive(event.detail && event.detail.newBody); } catch (_) { /* no bloquear navegación */ }
 });
+
+// Scroll del sidebar (`<nav class="custom-scrollbar flex-1 overflow-y-auto">`):
+// con `data-turbo-permanent` no debe volver al inicio al cambiar de módulo.
+// Persistimos `scrollTop` y lo restauramos; NO se re-renderiza el sidebar.
+const SIDEBAR_NAV_SEL = '#sidebar nav';
+const SIDEBAR_SCROLL_KEY = 'sidebar:scrollTop';
+
+function sidebarNav() { return document.querySelector(SIDEBAR_NAV_SEL); }
+function saveSidebarScroll() {
+    const nav = sidebarNav();
+    if (!nav) return;
+    try { sessionStorage.setItem(SIDEBAR_SCROLL_KEY, String(nav.scrollTop)); } catch (_) { /* noop */ }
+}
+function savedSidebarScrollTop() {
+    try { const v = sessionStorage.getItem(SIDEBAR_SCROLL_KEY); return v ? parseFloat(v) : 0; } catch (_) { return 0; }
+}
+function restoreSidebarScroll() {
+    const nav = sidebarNav();
+    if (!nav) return;
+    const top = savedSidebarScrollTop();
+    try { nav.scrollTop = top; } catch (_) { /* noop */ }
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { try { nav.scrollTop = top; } catch (_) {} });
+}
+
+document.addEventListener('turbo:before-render', saveSidebarScroll);
+document.addEventListener('turbo:before-cache', saveSidebarScroll);
+document.addEventListener('turbo:render', restoreSidebarScroll);
+document.addEventListener('turbo:load', restoreSidebarScroll);
+document.addEventListener('DOMContentLoaded', restoreSidebarScroll);
+window.addEventListener('pagehide', saveSidebarScroll);
+window.addEventListener('beforeunload', saveSidebarScroll);
+document.addEventListener('scroll', (event) => {
+    const t = event.target;
+    if (t && t.matches && t.matches(SIDEBAR_NAV_SEL)) saveSidebarScroll();
+}, true);
+
+// No perder scroll al reemplazar enlaces dentro del `<nav>`.
+(function hookSyncSidebarScroll() {
+    const orig = syncSidebarActive;
+    syncSidebarActive = function (newBody) { // eslint-disable-line no-global-assign
+        const nav = sidebarNav();
+        const top = nav ? nav.scrollTop : savedSidebarScrollTop();
+        orig(newBody);
+        try {
+            const n = sidebarNav();
+            if (n) {
+                n.scrollTop = top;
+                if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => { try { n.scrollTop = top; } catch (_) {} });
+            }
+        } catch (_) { /* noop */ }
+        saveSidebarScroll();
+    };
+})();
