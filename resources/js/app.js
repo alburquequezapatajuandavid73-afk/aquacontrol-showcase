@@ -29,18 +29,37 @@ Turbo.start();
 // Ciclo de vida unificado: MPA inicial + Turbo `turbo:load`/`turbo:render`.
 // Re-inicializa widgets/notificaciones en `app:page-ready` sin recargar.
 function appPageReady(source) {
-    if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(() => {
-            try { document.dispatchEvent(new CustomEvent('app:page-ready', { detail: { source } })); } catch (_) { /* noop */ }
-        });
-    } else {
+    const run = () => {
+        // Re-inicializa widgets visibles sin recargar. Las funciones viven en
+        // `window` para sobrevivir a la restauración de caché de Turbo.
+        try {
+            if (document.getElementById('banner-notificaciones') && typeof window.refrescarAlertas === 'function') {
+                window.refrescarAlertas();
+            }
+        } catch (_) { /* noop */ }
+        try {
+            if (document.getElementById('contenedor-barras') && typeof window.cargarGraficoVentas === 'function') {
+                window.cargarGraficoVentas(6);
+            }
+        } catch (_) { /* noop */ }
         try { document.dispatchEvent(new CustomEvent('app:page-ready', { detail: { source } })); } catch (_) { /* noop */ }
+    };
+    if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(run);
+    } else {
+        run();
     }
 }
 document.addEventListener('DOMContentLoaded', () => appPageReady('DOMContentLoaded'));
 document.addEventListener('turbo:load', () => appPageReady('turbo:load'));
 document.addEventListener('turbo:render', () => appPageReady('turbo:render'));
 document.addEventListener('turbo:frame-load', () => appPageReady('turbo:frame-load'));
+
+// No cachear widgets que se reconstruyen con JS: se repintan en cada carga.
+document.addEventListener('turbo:before-cache', () => {
+    const barras = document.getElementById('contenedor-barras');
+    if (barras) barras.innerHTML = '';
+});
 
 
 // `#sidebar` `data-turbo-permanent` no se re-renderiza; pero la "sombra"

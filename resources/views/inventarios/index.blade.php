@@ -34,7 +34,8 @@
     </div></div>
 </x-app-layout>
 
-<script data-turbo-eval="false">
+<script>
+(function () {
     // Notificaciones en tiempo real de alertas de inventario (Bloque C):
     // cada 60s refleja el endpoint /inventarios/alertas; si cambian, suena y
     // pide permiso de Notificación.
@@ -92,7 +93,11 @@
             const data = await res.json();
             const items = data.items || [];
             const hueco = items.map(a => a.tipo + ':' + a.mensaje).join('|');
-            if (hueco === ultimoHueco) {
+            const listaActual = document.getElementById('alertas-lista');
+            const yaPintado = !!(listaActual && listaActual.childElementCount > 0);
+            // Si el DOM está vacío (p. ej. restaurado por la caché de Turbo) se
+            // repinta aunque el contenido no haya cambiado.
+            if (hueco === ultimoHueco && yaPintado) {
                 return;
             }
             ultimoHueco = hueco;
@@ -155,6 +160,9 @@
         }
     }
 
+    // Expuesta para re-inicializar desde app.js tras Turbo/caché.
+    window.refrescarAlertas = refrescarAlertas;
+
     // Turbo no re-dispara DOMContentLoaded al cambiar módulo; arranca en turbo:load.
     function startAlertas() {
         refrescarAlertas();
@@ -164,7 +172,10 @@
     }
 
     document.addEventListener('DOMContentLoaded', startAlertas);
+    document.addEventListener('app:page-ready', startAlertas);
     document.addEventListener('turbo:load', startAlertas);
     document.addEventListener('turbo:render', () => { refrescarAlertas(); });
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refrescarAlertas(); });
+    if (document.getElementById('banner-notificaciones')) startAlertas();
+})();
 </script>

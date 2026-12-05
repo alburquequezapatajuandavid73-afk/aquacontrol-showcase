@@ -109,34 +109,46 @@
     </div>
 </x-app-layout>
 
-<script data-turbo-eval="false">
+<script>
+(function () {
     function startDashboardChart() { window.requestAnimationFrame(function(){ cargarGraficoVentas(6); }); }
     document.addEventListener('DOMContentLoaded', startDashboardChart);
     document.addEventListener('app:page-ready', startDashboardChart);
     document.addEventListener('turbo:load', startDashboardChart);
     document.addEventListener('turbo:render', startDashboardChart);
     document.addEventListener('turbo:frame-load', startDashboardChart);
+    window.cargarGraficoVentas = cargarGraficoVentas;
+    let chartRequest = 0;
     function cargarGraficoVentas(periodo) {
-        window.cargarGraficoVentas = cargarGraficoVentas;
+        const token = ++chartRequest;
         const subtitulo = document.getElementById('subtitulo-periodo');
         const contenedor = document.getElementById('contenedor-barras');
         if (!contenedor) return;
-        subtitulo.textContent = periodo == 6 ? 'Facturación de los últimos 6 meses' : 'Facturación de los últimos 12 meses';
+        if (subtitulo) subtitulo.textContent = periodo == 6 ? 'Facturación de los últimos 6 meses' : 'Facturación de los últimos 12 meses';
         contenedor.innerHTML = '<div class="m-auto text-sm text-slate-400">Cargando datos…</div>';
         fetch(`{{ route('ventas.grafico-mensual') }}?periodo=${periodo}`)
             .then(response => { if (!response.ok) throw new Error(); return response.json(); })
             .then(res => {
-                contenedor.innerHTML = '';
+                const actual = document.getElementById('contenedor-barras');
+                // Si Turbo ya reemplazó la vista o llegó una petición más nueva,
+                // no pintar sobre un contenedor desconectado.
+                if (token !== chartRequest || !actual || !actual.isConnected) return;
+                actual.innerHTML = '';
                 const maxMonto = Math.max(Number(res.max_monto) || 0, 1);
-                res.labels.forEach((label, index) => {
+                (res.labels || []).forEach((label, index) => {
                     const monto = Number(res.data[index]) || 0;
                     const altura = monto === 0 ? 2 : Math.max(8, Math.round((monto / maxMonto) * 100));
                     const item = document.createElement('div');
                     item.className = 'group flex h-full min-w-0 flex-1 flex-col items-center justify-end';
-                    item.innerHTML = `<span class="mb-2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-semibold text-white opacity-0 shadow-lg transition group-hover:opacity-100">S/ ${monto.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span><div class="flex h-[85%] w-full items-end justify-center rounded-lg bg-slate-50 px-1.5"><div class="w-full max-w-12 rounded-t-md bg-sky-600 transition-all duration-500 group-hover:bg-sky-500" style="height: ${altura}%"></div></div><span class="mt-2 max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">${label}</span>`;
-                    contenedor.appendChild(item);
+                    item.innerHTML = `<span class="mb-2 whitespace-nowrap rounded-lg bg-slate-900 px-2 py-1 text-[10px] font-semibold text-white opacity-0 shadow-lg transition group-hover:opacity-100">S/ ${monto.toLocaleString('es-PE', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</span><div class="flex h-[85%] w-full items-end justify-center rounded-lg bg-slate-50 px-1.5"><div class="dashboard-bar w-full max-w-12 rounded-t-md bg-sky-600 transition-colors duration-300 group-hover:bg-sky-500" style="height: ${altura}%; animation-delay: ${index * 45}ms"></div></div><span class="mt-2 max-w-full truncate text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">${label}</span>`;
+                    actual.appendChild(item);
                 });
             })
-            .catch(() => { contenedor.innerHTML = '<div class="m-auto text-sm text-rose-600">No se pudo cargar la información.</div>'; });
+            .catch(() => {
+                const actual = document.getElementById('contenedor-barras');
+                if (actual && actual.isConnected) actual.innerHTML = '<div class="m-auto text-sm text-rose-600">No se pudo cargar la información.</div>';
+            });
     }
+    if (document.getElementById('contenedor-barras')) startDashboardChart();
+})();
 </script>

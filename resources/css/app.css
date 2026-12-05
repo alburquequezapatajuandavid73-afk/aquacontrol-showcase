@@ -381,3 +381,17 @@
 /* Fase 1 agilidad: turbo-frame como bloque; sidebar persistente no se re-renderiza. */
 turbo-frame { display: block; }
 
+
+/* Dashboard: entrada animada de barras (accesible, sin cambiar datos). */
+.dashboard-bar {
+    transform-origin: bottom;
+    animation: dashboard-bar-grow .55s cubic-bezier(.22, 1, .36, 1) both;
+}
+@keyframes dashboard-bar-grow {
+    from { transform: scaleY(0); opacity: .35; }
+    to { transform: scaleY(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .dashboard-bar { animation: none; }
+}
+
