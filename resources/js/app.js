@@ -80,6 +80,7 @@ document.addEventListener('turbo:before-render', saveSidebarScroll);
 document.addEventListener('turbo:before-cache', saveSidebarScroll);
 document.addEventListener('turbo:render', restoreSidebarScroll);
 document.addEventListener('turbo:load', restoreSidebarScroll);
+document.addEventListener('turbo:frame-load', restoreSidebarScroll);
 document.addEventListener('DOMContentLoaded', restoreSidebarScroll);
 window.addEventListener('pagehide', saveSidebarScroll);
 window.addEventListener('beforeunload', saveSidebarScroll);

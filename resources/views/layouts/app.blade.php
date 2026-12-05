@@ -40,7 +40,7 @@
         <div class="app-main">
             @include('layouts.navigation')
 
-            <turbo-frame id="main" class="block">
+            <turbo-frame id="main" class="block" target="_top">
             <main id="contenido-principal" class="page-container">
                 <x-flash-messages />
 
