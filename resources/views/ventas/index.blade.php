@@ -345,7 +345,7 @@
                 </button>
             </div>
 
-            <div id="cierreCargando" class="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-xs font-bold text-blue-900">
+            <div id="cierreCargando" class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs font-bold text-slate-600">
                 Actualizando operaciones vinculadas a la caja...
             </div>
 
@@ -353,13 +353,13 @@
                 @csrf
                 <input id="cajaIdPrevisualizada" type="hidden" name="caja_id_previsualizada">
                 <input id="efectivoEsperadoPrevisualizado" type="hidden" name="efectivo_esperado_previsualizado">
-                <div class="rounded-2xl border border-blue-100 bg-blue-50 p-4">
+                <div class="rounded-2xl border border-slate-200 bg-white p-4">
                     <div class="flex flex-wrap items-center justify-between gap-2">
-                        <p class="text-xs font-black text-blue-900">Caja #<span id="cierreCajaId">-</span> · <span id="cierreTurno">-</span></p>
-                        <p class="text-[10px] font-bold text-blue-700">Corte: <span id="cierreActualizado">-</span></p>
+                        <p class="text-xs font-black text-slate-900">Caja #<span id="cierreCajaId">-</span> · <span id="cierreTurno">-</span></p>
+                        <p class="text-[10px] font-bold text-slate-500">Corte: <span id="cierreActualizado">-</span></p>
                     </div>
-                    <p class="mt-1 text-[10px] font-bold text-blue-700"><span id="cierreSede">Sede -</span> · Abierta por <span id="cierreAbiertaPor">-</span></p>
-                    <p class="mt-1 text-[10px] font-bold text-blue-700">Fecha operativa: <span id="cierreFecha">-</span> · <span id="cierreOperaciones">0 ventas y 0 cobranzas</span></p>
+                    <p class="mt-1 text-[10px] font-bold text-slate-500"><span id="cierreSede">Sede -</span> · Abierta por <span id="cierreAbiertaPor">-</span></p>
+                    <p class="mt-1 text-[10px] font-bold text-slate-500">Fecha operativa: <span id="cierreFecha">-</span> · <span id="cierreOperaciones">0 ventas y 0 cobranzas</span></p>
                 </div>
 
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 text-center">

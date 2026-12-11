@@ -292,11 +292,11 @@
 :root[data-oscuro] .hover\:bg-cyan-50\/50:hover { background-color: rgb(var(--ac-acento-900) / var(--tw-bg-opacity, 1)); }
 :root[data-oscuro] .hover\:bg-cyan-100:hover { background-color: rgb(var(--ac-acento-900) / var(--tw-bg-opacity, 1)); }
 
-:root[data-oscuro] .bg-blue-50 { background-color: rgb(var(--ac-neutro-800) / var(--tw-bg-opacity, 1)); }
-:root[data-oscuro] .bg-blue-100 { background-color: rgb(var(--ac-neutro-700) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-blue-50 { background-color: rgb(var(--ac-neutro-100) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-blue-100 { background-color: rgb(var(--ac-neutro-200) / var(--tw-bg-opacity, 1)); }
 :root[data-oscuro] .bg-blue-50\/40,
 :root[data-oscuro] .bg-blue-50\/50,
-:root[data-oscuro] .bg-blue-50\/60 { background-color: rgb(var(--ac-neutro-800) / var(--tw-bg-opacity, 1)); }
+:root[data-oscuro] .bg-blue-50\/60 { background-color: rgb(var(--ac-neutro-100) / var(--tw-bg-opacity, 1)); }
 :root[data-oscuro] .hover\:bg-blue-50:hover { background-color: rgb(var(--ac-neutro-800) / var(--tw-bg-opacity, 1)); }
 :root[data-oscuro] .hover\:bg-blue-100:hover { background-color: rgb(var(--ac-neutro-700) / var(--tw-bg-opacity, 1)); }
 
