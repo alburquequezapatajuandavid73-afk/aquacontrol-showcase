@@ -99,47 +99,50 @@ completo de la app se comparte bajo solicitud (ver `docs/APP_MOVIL.md`).
 
 ## Capturas
 
-> Nombres genéricos: renombra cada archivo según la pantalla que muestra.
-
 ### App móvil
 
 <p align="center">
-  <img src="docs/capturas/app/app-01.png" alt="App 01" width="30%">
-  <img src="docs/capturas/app/app-02.png" alt="App 02" width="30%">
-  <img src="docs/capturas/app/app-03.png" alt="App 03" width="30%">
+  <img src="docs/capturas/app/app-01-comprobantes-de-pago.png" alt="Comprobantes de pago" title="Comprobantes de pago" width="30%">
+  <img src="docs/capturas/app/app-02-gestiona-sus-direcciones-y-seguridad.png" alt="Gestiona sus direcciones y seguridad" title="Gestiona sus direcciones y seguridad" width="30%">
+  <img src="docs/capturas/app/app-03-inicio-de-ruta-y-final-del-proceso.png" alt="Inicio de ruta y final del proceso" title="Inicio de ruta y final del proceso" width="30%">
 </p>
 <p align="center">
-  <img src="docs/capturas/app/app-04.png" alt="App 04" width="30%">
-  <img src="docs/capturas/app/app-05.png" alt="App 05" width="30%">
-  <img src="docs/capturas/app/app-06.png" alt="App 06" width="30%">
+  <img src="docs/capturas/app/app-04-interfaz-de-usuario-cliente.png" alt="Interfaz de usuario cliente" title="Interfaz de usuario cliente" width="30%">
+  <img src="docs/capturas/app/app-05-interfaz-de-usuario-de-repartidores.png" alt="Interfaz de usuario de repartidores" title="Interfaz de usuario de repartidores" width="30%">
+  <img src="docs/capturas/app/app-06-login-app.png" alt="Login app" title="Login app" width="30%">
 </p>
 <p align="center">
-  <img src="docs/capturas/app/app-07.png" alt="App 07" width="30%">
-  <img src="docs/capturas/app/app-08.png" alt="App 08" width="30%">
-  <img src="docs/capturas/app/app-09.png" alt="App 09" width="30%">
+  <img src="docs/capturas/app/app-07-metodos-de-pago.png" alt="Metodos de pago" title="Metodos de pago" width="30%">
+  <img src="docs/capturas/app/app-08-muestra-del-pedido-con-opciones-funcionales.png" alt="Muestra del pedido con opciones funcionales" title="Muestra del pedido con opciones funcionales" width="30%">
+  <img src="docs/capturas/app/app-09-tablero-de-informacion-en-tiempo-real-al-cliente-de-su-pedido.png" alt="Tablero de informacion en tiempo real al cliente de su pedido" title="Tablero de informacion en tiempo real al cliente de su pedido" width="30%">
+</p>
+<p align="center">
+  <img src="docs/capturas/app/app-10-ventana-de-comprobantes.png" alt="Ventana de comprobantes" title="Ventana de comprobantes" width="30%">
+  <img src="docs/capturas/app/app-11-ventana-de-pedidos.png" alt="Ventana de pedidos" title="Ventana de pedidos" width="30%">
+  <img src="docs/capturas/app/app-12-ventana-de-perfil-de-cliente.png" alt="Ventana de perfil de cliente" title="Ventana de perfil de cliente" width="30%">
 </p>
 
 ### Sistema administrativo
 
 <p align="center">
-  <img src="docs/capturas/sistema/sistema-01.png" alt="Sistema 01" width="48%">
-  <img src="docs/capturas/sistema/sistema-02.png" alt="Sistema 02" width="48%">
+  <img src="docs/capturas/sistema/sistema-01-confirmacion-del-administrador-final.png" alt="Confirmacion del administrador final" title="Confirmacion del administrador final" width="48%">
+  <img src="docs/capturas/sistema/sistema-02-dashboard-administrativo.png" alt="Dashboard administrativo" title="Dashboard administrativo" width="48%">
 </p>
 <p align="center">
-  <img src="docs/capturas/sistema/sistema-03.png" alt="Sistema 03" width="48%">
-  <img src="docs/capturas/sistema/sistema-04.png" alt="Sistema 04" width="48%">
+  <img src="docs/capturas/sistema/sistema-03-dashboard-de-ventas-al-dia.png" alt="Dashboard de ventas al dia" title="Dashboard de ventas al dia" width="48%">
+  <img src="docs/capturas/sistema/sistema-04-gestionar-clientes-e-informacion-que-se-muestra-en-app.png" alt="Gestionar clientes e informacion que se muestra en app" title="Gestionar clientes e informacion que se muestra en app" width="48%">
 </p>
 <p align="center">
-  <img src="docs/capturas/sistema/sistema-05.png" alt="Sistema 05" width="48%">
-  <img src="docs/capturas/sistema/sistema-06.png" alt="Sistema 06" width="48%">
+  <img src="docs/capturas/sistema/sistema-05-kardex-al-dia.png" alt="Kardex al dia" title="Kardex al dia" width="48%">
+  <img src="docs/capturas/sistema/sistema-06-modulo-de-reparto.png" alt="Modulo de reparto" title="Modulo de reparto" width="48%">
 </p>
 <p align="center">
-  <img src="docs/capturas/sistema/sistema-07.png" alt="Sistema 07" width="48%">
-  <img src="docs/capturas/sistema/sistema-08.png" alt="Sistema 08" width="48%">
+  <img src="docs/capturas/sistema/sistema-07-planificacion-automatica-de-pedidos-a-repartidores-dependiendo-de-su-zona-de-reparto.png" alt="Planificacion automatica de pedidos a repartidores dependiendo de su zona de reparto" title="Planificacion automatica de pedidos a repartidores dependiendo de su zona de reparto" width="48%">
+  <img src="docs/capturas/sistema/sistema-08-productos-en-racks.png" alt="Productos en racks" title="Productos en racks" width="48%">
 </p>
 <p align="center">
-  <img src="docs/capturas/sistema/sistema-09.png" alt="Sistema 09" width="48%">
-  <img src="docs/capturas/sistema/sistema-10.png" alt="Sistema 10" width="48%">
+  <img src="docs/capturas/sistema/sistema-09-punto-de-venta-al-dia.png" alt="Punto de venta al dia" title="Punto de venta al dia" width="48%">
+  <img src="docs/capturas/sistema/sistema-10-trazabilidad-de-repartidores-en-su-ultima-entrega.png" alt="Trazabilidad de repartidores en su ultima entrega" title="Trazabilidad de repartidores en su ultima entrega" width="48%">
 </p>
 
 ## Estado del proyecto
