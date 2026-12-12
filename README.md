@@ -99,9 +99,48 @@ completo de la app se comparte bajo solicitud (ver `docs/APP_MOVIL.md`).
 
 ## Capturas
 
-> Agregar aquí las imágenes del panel y de la app antes de publicar:
-> `docs/capturas/dashboard.png`, `punto-de-venta.png`, `kardex.png`,
-> `app-tracking.png`.
+> Nombres genéricos: renombra cada archivo según la pantalla que muestra.
+
+### App móvil
+
+<p align="center">
+  <img src="docs/capturas/app/app-01.png" alt="App 01" width="30%">
+  <img src="docs/capturas/app/app-02.png" alt="App 02" width="30%">
+  <img src="docs/capturas/app/app-03.png" alt="App 03" width="30%">
+</p>
+<p align="center">
+  <img src="docs/capturas/app/app-04.png" alt="App 04" width="30%">
+  <img src="docs/capturas/app/app-05.png" alt="App 05" width="30%">
+  <img src="docs/capturas/app/app-06.png" alt="App 06" width="30%">
+</p>
+<p align="center">
+  <img src="docs/capturas/app/app-07.png" alt="App 07" width="30%">
+  <img src="docs/capturas/app/app-08.png" alt="App 08" width="30%">
+  <img src="docs/capturas/app/app-09.png" alt="App 09" width="30%">
+</p>
+
+### Sistema administrativo
+
+<p align="center">
+  <img src="docs/capturas/sistema/sistema-01.png" alt="Sistema 01" width="48%">
+  <img src="docs/capturas/sistema/sistema-02.png" alt="Sistema 02" width="48%">
+</p>
+<p align="center">
+  <img src="docs/capturas/sistema/sistema-03.png" alt="Sistema 03" width="48%">
+  <img src="docs/capturas/sistema/sistema-04.png" alt="Sistema 04" width="48%">
+</p>
+<p align="center">
+  <img src="docs/capturas/sistema/sistema-05.png" alt="Sistema 05" width="48%">
+  <img src="docs/capturas/sistema/sistema-06.png" alt="Sistema 06" width="48%">
+</p>
+<p align="center">
+  <img src="docs/capturas/sistema/sistema-07.png" alt="Sistema 07" width="48%">
+  <img src="docs/capturas/sistema/sistema-08.png" alt="Sistema 08" width="48%">
+</p>
+<p align="center">
+  <img src="docs/capturas/sistema/sistema-09.png" alt="Sistema 09" width="48%">
+  <img src="docs/capturas/sistema/sistema-10.png" alt="Sistema 10" width="48%">
+</p>
 
 ## Estado del proyecto
 
