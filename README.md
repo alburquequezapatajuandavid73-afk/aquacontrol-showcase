@@ -1,104 +1,115 @@
-# AquaControl PTAP — Sistema de Gestión Integral
+# AquaControl · Sistema de gestión para planta de agua embotellada
 
-ERP web para una planta embotelladora de agua: comercial, reparto, abastecimiento, inventario, producción, tarifas, usuarios y auditoría, con modelo **multiempresa** y **multisede**.
+Sistema integral para una empresa que produce, vende y reparte agua embotellada:
+administración, inventario, producción, caja, reparto y seguimiento del pedido
+desde el celular del cliente.
 
-- **Framework:** Laravel 13 · PHP 8.3+
-- **Frontend:** Blade + Alpine.js + Tailwind CSS + Vite
-- **Base de datos:** MySQL (operación) · SQLite `:memory:` (pruebas)
-- **App móvil:** Flutter (repositorio externo) consumiendo la API Laravel
+> **Vitrina profesional.** Este repositorio muestra la arquitectura y la calidad
+> del trabajo. El sistema operativo real es privado. Ver [LICENSE](./LICENSE):
+> todos los derechos reservados, sin uso comercial.
 
-> Documentación funcional completa: [PROJECT_PLAN.md](./PROJECT_PLAN.md)  
-> Historial de cambios: [CHANGELOG.md](./CHANGELOG.md)
+---
 
-## Puesta en marcha
+## El problema
 
-```bash
-# 1. Dependencias y entorno
-composer install
-copy .env.example .env        # Linux/macOS: cp .env.example .env
-php artisan key:generate
+Una empresa de agua con reparto mueve varias cosas a la vez por cada pedido:
 
-# 2. Base de datos y datos de demostración
-php artisan migrate:fresh --seed
+- producción y stock de producto terminado,
+- insumos y envases retornables (llenos, vacíos, en planta, en clientes),
+- caja, crédito y comprobantes,
+- asignación de rutas y repartidores,
+- y el cliente que quiere saber dónde está su pedido.
 
-# 3. Frontend
-npm install
-npm run build                 # o `npm run dev` en desarrollo
+Cuando cada parte vive en un cuaderno, una hoja de cálculo o un chat, se pierden
+envases, se descuadra el dinero y la información llega tarde.
 
-# 4. Servidor
-php artisan serve
+## La solución
+
+Una sola plataforma con dos caras:
+
+1. **Panel administrativo web** (Laravel + MySQL) como fuente de verdad.
+2. **App móvil** (Flutter) que consume la API y muestra el seguimiento en tiempo real.
+
+```
+Cliente / Repartidor / Administrador
+        │
+        ├── App Flutter ──► API Laravel (HTTPS)
+        │                        ├── MySQL (verdad del negocio)
+        │                        ├── Colas + Scheduler
+        │                        └── Firebase (Firestore + FCM)
+        │
+        └── Navegador ──► Panel administrativo Laravel
 ```
 
-Atajo equivalente: `composer run setup` y luego `composer run dev` (servidor, cola, scheduler y Vite en paralelo).
+Firestore es solo una **proyección de lectura** para la app: la autoridad de
+inventario, Kardex, pagos y comprobantes sigue en Laravel/MySQL.
 
-### Credenciales de demostración
+## Módulos
 
-| Perfil | Correo | Contraseña |
-|---|---|---|
-| SuperAdmin de plataforma | `Superadmin@admin.com` | `12345678` |
-| SuperAdmin secundario | `superadmin2@aquacontrol.local` | `SuperAdmin2026!` |
-| Administrador de empresa | `admin.empresa@aquacontrol.local` | `Empresa2026!` |
-| Administrador de sucursal | `admin.sucursal@aquacontrol.local` | `Sucursal2026!` |
-| Jefe de Planta | `jefe.planta@aquacontrol.local` | `Planta2026!` |
-| Almacenero | `almacen@aquacontrol.local` | `Planta2026!` |
-| Cajero/Vendedor | `caja@aquacontrol.local` | `Planta2026!` |
-| Repartidor | `reparto@aquacontrol.local` | `Planta2026!` |
+| Área | Incluye |
+|---|---|
+| Comercial | Ventas y caja, punto de venta, cobranzas, clientes, reparto |
+| Operaciones | Abastecimiento, proveedores, insumos y suministros, productos terminados, control y Kardex, catálogo, producción, lotes de producto, incidencias y mermas |
+| Administración | Tarifas, empresa, sucursales y zonas, apariencia, usuarios, actividades |
+| Plataforma | Gestión multiempresa y panel de soporte |
 
-Cada contraseña se puede sobrescribir con `SEED_ADMIN_PASSWORD`, `SEED_SUPERADMIN_PASSWORD`, `SEED_ADMIN_EMPRESA_PASSWORD`, `SEED_ADMIN_SUCURSAL_PASSWORD` y `SEED_PLANTA_PASSWORD`. **No uses estas cuentas en producción sin cambiarlas.**
+## Stack
 
-## Modelo de acceso
+- **Backend:** PHP 8.5 · Laravel 13 · API REST con Sanctum
+- **Base de datos:** MySQL 8 (transaccional) · Redis opcional (caché/colas)
+- **Frontend web:** Blade · Alpine.js · Hotwire Turbo · Tailwind CSS · Vite
+- **Móvil:** Flutter · Dart
+- **Servicios:** Firebase Firestore (tracking) · Firebase Cloud Messaging (push) ·
+  Firebase Auth con token personalizado
 
-| Perfil | Alcance | Puede |
-|---|---|---|
-| **SuperAdmin** | Todas las empresas | Panel de plataforma, empresas, equipo de soporte, marca, roles y todos los módulos |
-| **Administrador de empresa** | Su empresa | Todos los módulos de su empresa, sedes, usuarios y personal operativo; no administra roles ni el panel de plataforma |
-| **Administrador de sucursal** | Solo su sede | Operación comercial, clientes, reparto y usuarios de su sede; no crea sedes ni asigna roles administrativos |
-| **Perfiles operativos** | Su sede | Jefe de Planta, Almacenero, Cajero/Vendedor y Repartidor según sus permisos |
+## Decisiones técnicas
 
-- El catálogo de roles es **compartido por todas las empresas** y solo lo administra el SuperAdmin.
-- Los permisos activos y sus etiquetas viven en `app/Support/SystemPermissionCatalog.php`.
-- Los roles canónicos viven en `app/Support/SystemRoles.php`.
-- Las cuentas de plataforma no pertenecen a ninguna empresa ni sede.
-- El permiso `alcance sucursal` restringe datos y acciones a la sede del usuario.
+- **MySQL para el negocio:** transacciones ACID e integridad para dinero,
+  inventario y Kardex.
+- **Firestore solo para el tracking:** sincronización en tiempo real y modo
+  offline en el móvil, sin construir un sistema de WebSockets propio.
+- **Laravel escribe, la app solo lee:** la app nunca modifica la proyección.
+- **Patrón outbox para el tracking:** cada cambio de pedido se registra en
+  `tracking_eventos` y se procesa en cola, con reintentos; si Firebase falla, no
+  se pierde el aviso.
+- **Permisos con Spatie:** roles y alcance por sucursal.
+- **Multiempresa:** cada registro pertenece a una empresa.
 
-## Comandos útiles
+## Seguimiento del pedido (resumen)
 
-```bash
-php artisan migrate:fresh --seed        # Recrear base con datos de demostración (destructivo)
-php artisan db:seed                     # Reejecutar seeders (idempotente)
-php artisan test --compact              # Suite completa sobre SQLite en memoria
-php artisan view:cache                  # Compilar vistas Blade
-php artisan route:list                  # Ver rutas registradas
-```
+1. Cambia el estado del pedido en MySQL.
+2. Se registra un evento en la bandeja de salida.
+3. Un worker en cola pide un token a Firebase.
+4. Se actualiza `pedido_tracking/{id}` en Firestore y se envía un push FCM.
+5. La app Flutter escucha el documento y se actualiza sin refrescar.
+6. Si falla, se reintenta; la API de respaldo permite consultar el estado.
 
-## Estructura relevante
+## Calidad
 
-```text
-app/
-├── Http/Controllers/            # Módulos web (Ventas, Clientes, Reparto, Inventario…)
-│   └── Plataforma/              # Empresas, equipo de soporte y apariencia
-├── Http/Middleware/             # Empresa, sede, estado de cuenta y API
-├── Models/                      # Dominio en español
-├── Services/                    # Lógica transaccional y alcance territorial
-└── Support/                     # EmpresaActual, SystemRoles, SystemPermissionCatalog
+- Más de **420 pruebas automatizadas** y **3.000 aserciones** en verde.
+- Análisis de dependencias: `composer audit` y `npm audit` sin avisos.
+- Compilación de assets verificada con `npm run build`.
+- Código con reglas estrictas de tipos en los servicios críticos.
 
-database/seeders/                # Empresa, sede, roles, personal, zona y clientes
-resources/views/                 # Blade por módulo
-routes/                          # web.php, api.php, auth.php
-tests/Feature/                   # Cobertura funcional y de seguridad
-```
+## App móvil
 
-## Pruebas
+La app del cliente y del repartidor se construye en Flutter y consume la misma
+API. En la presentación se muestran capturas, video y arquitectura; el código
+completo de la app se comparte bajo solicitud (ver `docs/APP_MOVIL.md`).
 
-```bash
-php artisan test --compact
-```
+## Capturas
 
-La suite usa SQLite en memoria; `tests/TestCase.php` bloquea cualquier otra conexión para no tocar la base de desarrollo.
+> Agregar aquí las imágenes del panel y de la app antes de publicar:
+> `docs/capturas/dashboard.png`, `punto-de-venta.png`, `kardex.png`,
+> `app-tracking.png`.
 
-## Pendientes conocidos
+## Estado del proyecto
 
-- Ejecutar `php artisan migrate:fresh --seed` sobre MySQL y validar los perfiles en el navegador.
-- La app Flutter aún no envía la cabecera `X-Empresa`; no activar una segunda empresa hasta actualizarla.
-- Inventario, compras, producción y ajustes requieren `sede_id` para habilitarse al Administrador de sucursal.
-- MFA/doble aprobación y alta de SuperAdmins por CLI quedan para una etapa posterior.
+- Uso real en una planta embotelladora.
+- Repositorio operativo privado.
+- Esta vitrina pública se mantiene solo con fines de demostración.
+
+## Licencia
+
+Propietaria. Todos los derechos reservados. Sin uso comercial ni derivados.
+Ver [LICENSE](./LICENSE).

@@ -87,11 +87,11 @@ Cerrar la puesta a punto del modelo multiempresa: el SuperAdmin opera la platafo
 
 | Cuenta | Usuario / correo | Contraseña | Variable |
 |---|---|---|---|
-| SuperAdmin principal | `Superadmin@admin.com` | `12345678` | `SEED_ADMIN_PASSWORD` |
-| SuperAdmin secundario | `superadmin2@aquacontrol.local` | `SuperAdmin2026!` | `SEED_SUPERADMIN_PASSWORD` |
-| Administrador de empresa | `admin.empresa@aquacontrol.local` | `Empresa2026!` | `SEED_ADMIN_EMPRESA_PASSWORD` |
-| Administrador de sucursal | `admin.sucursal@aquacontrol.local` | `Sucursal2026!` | `SEED_ADMIN_SUCURSAL_PASSWORD` |
-| Personal operativo | `jefe.planta@`, `almacen@`, `caja@`, `reparto@aquacontrol.local` | `Planta2026!` | `SEED_PLANTA_PASSWORD` |
+| SuperAdmin principal | `Superadmin@admin.com` | `<definida en el entorno>` | `SEED_ADMIN_PASSWORD` |
+| SuperAdmin secundario | `superadmin2@aquacontrol.local` | `<definida en el entorno>` | `SEED_SUPERADMIN_PASSWORD` |
+| Administrador de empresa | `admin.empresa@aquacontrol.local` | `<definida en el entorno>` | `SEED_ADMIN_EMPRESA_PASSWORD` |
+| Administrador de sucursal | `admin.sucursal@aquacontrol.local` | `<definida en el entorno>` | `SEED_ADMIN_SUCURSAL_PASSWORD` |
+| Personal operativo | `jefe.planta@`, `almacen@`, `caja@`, `reparto@aquacontrol.local` | `<definida en el entorno>` | `SEED_PLANTA_PASSWORD` |
 
 > Las credenciales son solo para desarrollo y demostración. En producción deben cambiarse o sembrarse con variables de entorno seguras.
 
